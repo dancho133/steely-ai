@@ -1,0 +1,11 @@
+﻿# Codebase Patterns
+- Local Faster-Whisper with CUDA (ctranslate2) delivers sub-10s transcription for 2-min audio on RTX 3050.
+- All ML pipelines must run with 100% offline fallback: zero external API calls (Hackathon P0).
+- Modular FastAPI backend with single-page frontend or React dashboard.
+
+## 2026-09-11 - US-000: Workflow and Repository Setup
+- Initialized git repository in c:\Users\Администратор\Desktop\anti
+- Audited system environment: Windows 11, RTX 3050 (6GB VRAM), Python 3.12, CUDA ctranslate2, Faster-Whisper
+- Cloned snarktank/ralph and RobMitt/grill-me-skill for iteration loop and Socratic review
+- Initialized progress.txt and prd.json for Ralph autonomous loop
+---

@@ -1,0 +1,121 @@
+{
+  "project": "AI Meeting Intelligence (Autonomous Offline Meeting Secretary)",
+  "track": "Track 01 - AI STEPPE TECH HACK (Alem.ai)",
+  "branchName": "master",
+  "scoringTarget": 100,
+  "constraints": {
+    "100_percent_offline": true,
+    "no_external_api_calls": true,
+    "target_processing_time_2min_audio_sec": 15,
+    "gpu_vram_limit_gb": 6.0
+  },
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Local High-Speed Audio Transcriber (Faster-Whisper CUDA)",
+      "description": "Transcribe MP3, WAV, M4A, OGG completely locally using Faster-Whisper with CUDA on RTX 3050.",
+      "priority": 1,
+      "points": 30,
+      "passes": false,
+      "acceptanceCriteria": [
+        "Transcribes MP3, WAV, M4A, OGG locally",
+        "Runs with CUDA acceleration (float16/int8) on RTX 3050",
+        "Transcribes 2-minute audio in under 15 seconds",
+        "Provides timestamps per segment",
+        "Zero outbound network calls"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Multilingual & Code-Switching Recognition (RU/KZ/EN)",
+      "description": "Accurately transcribe meetings with mixed Russian, Kazakh, and English code-switching.",
+      "priority": 2,
+      "points": 15,
+      "passes": false,
+      "acceptanceCriteria": [
+        "Recognizes Kazakh, Russian, English segments",
+        "Handles code-switching without hallucinations or dropped segments"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Speaker Diarization (Voice Separation & Labeling)",
+      "description": "Separate speech turns by speaker and allow renaming to real participant names.",
+      "priority": 3,
+      "points": 15,
+      "passes": false,
+      "acceptanceCriteria": [
+        "Separates speech turns into distinct speakers (Speaker 1, Speaker 2, etc.)",
+        "Enables participant name mapping in UI"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Autonomous Offline Protocol Structurer (Summary, Decisions, Open Questions)",
+      "description": "Extract 3-5 sentence executive summary, decisions agreed upon, agenda topics, and unresolved questions.",
+      "priority": 4,
+      "points": 30,
+      "passes": false,
+      "acceptanceCriteria": [
+        "Executive summary within 3-5 sentences for leadership",
+        "List of adopted decisions",
+        "Agenda topics with theses",
+        "Open questions (unresolved issues)",
+        "Runs 100% locally via quantized LLM"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "Structured Action Items Extraction Table",
+      "description": "Extract structured tasks with Assignee, Task description, Deadline, and Priority.",
+      "priority": 5,
+      "points": 30,
+      "passes": false,
+      "acceptanceCriteria": [
+        "Table with Assignee, Task, Deadline, Priority",
+        "Strict schema validation, no hallucinations"
+      ]
+    },
+    {
+      "id": "US-006",
+      "title": "Export Engine (.CSV, .JSON, .PDF, .ICS)",
+      "description": "Download report as formatted PDF, CSV, JSON, and calendar (.ics).",
+      "priority": 6,
+      "points": 30,
+      "passes": false,
+      "acceptanceCriteria": [
+        "Export styled PDF report",
+        "Export Action Items to CSV",
+        "Export protocol as JSON",
+        "Export task deadlines to .ics calendar"
+      ]
+    },
+    {
+      "id": "US-007",
+      "title": "Interactive Local Meeting RAG Chat",
+      "description": "Ask questions about meeting content with exact citations to speaker & timestamps.",
+      "priority": 7,
+      "points": 15,
+      "passes": false,
+      "acceptanceCriteria": [
+        "Local Q&A chat over meeting transcript",
+        "Answers cite timestamp and speaker",
+        "Sub-3s latency offline"
+      ]
+    },
+    {
+      "id": "US-008",
+      "title": "High-Impact UI Dashboard & Golden Demo Flow",
+      "description": "Responsive dashboard with drag-and-drop audio upload, live progress, and instant results.",
+      "priority": 8,
+      "points": 15,
+      "passes": false,
+      "acceptanceCriteria": [
+        "FastAPI + modern web UI",
+        "Preloaded demo audio samples",
+        "Live pipeline status bar",
+        "Tested fallback on any audio input"
+      ]
+    }
+  ]
+}
