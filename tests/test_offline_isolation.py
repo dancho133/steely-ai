@@ -16,17 +16,19 @@ def test_zero_outbound_network_calls(tmp_path, monkeypatch):
 
     monkeypatch.setattr(socket.socket, 'connect', guarded_connect)
 
-    # Execute Structurer, RAG, and Exporter
+    # Execute Structurer (LLM), RAG (Embeddings), and Exporter under socket guard
     structurer = ProtocolStructurer()
     segments = [
-        {'id': 0, 'start': 0.0, 'end': 10.0, 'speaker': 'Спикер 1', 'text': 'Жобаның бюджеті бекітілді.'}
+        {'id': 0, 'start': 0.0, 'end': 10.0, 'speaker': 'Спикер 1', 'text': 'Жобаның бюджеті 5 миллион теңге болып бекітілді.'}
     ]
-    protocol = structurer.structure_heuristic('Жобаның бюджеті бекітілді.', segments)
+    protocol = structurer.process('Жобаның бюджеті 5 миллион теңге болып бекітілді.', segments, language='kk')
+    assert protocol is not None
 
     chat = MeetingRAGChat()
     chat.index_transcript(segments)
-    ans = chat.answer_query('Бюджет')
+    ans = chat.answer_query('Бюджет қанша?')
     assert ans is not None
+    assert len(ans['sources']) > 0
 
     exporter = MeetingExporter(exports_dir=tmp_path)
     pdf = exporter.export_pdf(protocol, 'offline_test')

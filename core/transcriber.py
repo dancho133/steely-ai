@@ -1,5 +1,4 @@
 import os
-import re
 import time
 import subprocess
 from pathlib import Path
@@ -17,6 +16,10 @@ class AudioTranscriber:
     def __init__(self, model_size: Optional[str] = None, device: Optional[str] = None):
         self.model_size = model_size or settings.WHISPER_MODEL
         self.preferred_device = device or settings.PREFERRED_DEVICE
+        # Accuracy is the default for meeting records.  Keep this independently
+        # configurable so a demo can opt into a faster setting without silently
+        # changing the production-quality profile.
+        self.beam_size = max(1, int(os.getenv('WHISPER_BEAM_SIZE', '5')))
         self.model = None
         self.device_used = 'unknown'
         self.compute_type_used = 'unknown'
@@ -70,17 +73,50 @@ class AudioTranscriber:
         }
         print('[Transcriber] CPU model loaded successfully.')
 
+    @classmethod
+    def unload_all(cls):
+        cls._shared_instances.clear()
+        import gc
+        gc.collect()
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+
     @staticmethod
     def analyze_audio_energy(audio_path: str) -> Dict[str, Any]:
         """Calculates RMS energy, peak amplitude, and speech frame ratio to detect silence or near-silence."""
         try:
-            data, sr = sf.read(audio_path)
+            data = None
+            sr = 16000
+            try:
+                data, sr = sf.read(audio_path)
+            except Exception:
+                import subprocess, tempfile
+                with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp:
+                    tmp_wav = tmp.name
+                res = subprocess.run(
+                    ['ffmpeg', '-y', '-i', str(audio_path), '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', tmp_wav],
+                    capture_output=True, text=True
+                )
+                if res.returncode == 0 and os.path.exists(tmp_wav):
+                    data, sr = sf.read(tmp_wav)
+                    try:
+                        os.remove(tmp_wav)
+                    except Exception:
+                        pass
+                else:
+                    return {'rms': 1.0, 'peak': 1.0, 'duration': 0.0, 'speech_ratio': 1.0, 'is_silent': False}
+
+            if data is None or len(data) == 0:
+                return {'rms': 0.0, 'peak': 0.0, 'duration': 0.0, 'speech_ratio': 0.0, 'is_silent': True}
+
             if data.ndim > 1:
                 data = np.mean(data, axis=1)
             duration = float(len(data) / sr) if sr > 0 else 0.0
-            if len(data) == 0:
-                return {'rms': 0.0, 'peak': 0.0, 'duration': 0.0, 'speech_ratio': 0.0, 'is_silent': True}
-            
+
             rms = float(np.sqrt(np.mean(data**2)))
             peak = float(np.max(np.abs(data)))
             
@@ -128,12 +164,18 @@ class AudioTranscriber:
 
     def _run_transcribe(self, clean_audio: str, language: Optional[str], vad_filter: bool):
         try:
+            requested_language = None if language in (None, '', 'auto') else language
             segments_gen, info = self.model.transcribe(
                 clean_audio,
-                beam_size=settings.BEAM_SIZE,
-                language=language,
-                initial_prompt=settings.MULTILINGUAL_PROMPT,
-                condition_on_previous_text=False,
+                task='transcribe',
+                beam_size=self.beam_size,
+                language=requested_language,
+                # Faster-Whisper only performs language detection for a
+                # multilingual model when this flag is enabled.  Do it for
+                # auto mode; an explicit user choice remains authoritative.
+                multilingual=requested_language is None,
+                initial_prompt=None,
+                condition_on_previous_text=True,
                 vad_filter=vad_filter,
                 vad_parameters=dict(
                     threshold=0.5,
@@ -168,9 +210,15 @@ class AudioTranscriber:
 
         t0 = time.time()
 
-        # Step A: Check raw audio signal energy for silence/near-silence
-        energy = self.analyze_audio_energy(audio_path)
+        # Step A: Convert to 16kHz PCM WAV first for reliable analysis and Whisper ingestion
+        clean_audio = self.convert_audio_to_wav(audio_path)
+        energy = self.analyze_audio_energy(clean_audio)
         if energy['is_silent']:
+            if clean_audio != audio_path and os.path.exists(clean_audio):
+                try:
+                    os.remove(clean_audio)
+                except Exception:
+                    pass
             proc_time = round(time.time() - t0, 2)
             return {
                 'text': '',
@@ -190,63 +238,49 @@ class AudioTranscriber:
                 }
             }
 
-        clean_audio = self.convert_audio_to_wav(audio_path)
         collected_segs, info = self._run_transcribe(clean_audio, language, vad_filter)
         
-        prompt_keywords = {
-            'күн', 'тәртібі', 'күнтәртібі', 'хаттама', 'хабтама', 'қабылданған', 'шешімдер',
-            'басымдық', 'тапсырмалар', 'кестесі', 'дедлайн', 'жауапты', 'адам', 'бюджет',
-            'проект', 'релиз', 'sprint', 'review', 'action', 'items', 'протокол'
-        }
-
-        hallucination_phrases = {
-            'субтитры', 'редактор субтитров', 'переводчик', 'amara.org',
-            'thank you for watching', 'thanks for watching', 'subscribe',
-            'продолжение следует', 'mbc', 'yts.am', 'подпишитесь',
-            'хаттама', 'хабтама', 'күн тәртібі', 'протокол'
-        }
-
         segments_data = []
         full_text_list = []
+        low_confidence_segments = []
         for s in collected_segs:
             no_speech = getattr(s, 'no_speech_prob', 0.0)
             avg_logprob = getattr(s, 'avg_logprob', 0.0)
             compression = getattr(s, 'compression_ratio', 1.0)
 
-            # Strict segment gating against noise and hallucinations
-            if no_speech > 0.55 or avg_logprob < -1.1 or compression > 2.4:
-                continue
-
             text_cleaned = s.text.strip()
             if not text_cleaned:
                 continue
 
-            # Skip text with only symbols, punctuation, or music notes
-            stripped_text = re.sub(r'[\W\d_]', '', text_cleaned)
-            if not stripped_text:
-                continue
-
-            lower_t = text_cleaned.lower().strip('.!? ')
-            if any(h in lower_t for h in hallucination_phrases):
-                continue
-
-            # Check if segment words are purely regurgitated from initial prompt
-            seg_words = [w for w in re.findall(r'\b\w+\b', lower_t, re.UNICODE) if len(w) > 1]
-            if not seg_words:
-                continue
-            if all(w in prompt_keywords for w in seg_words):
-                # Pure prompt hallucination with no actual dialogue content
-                continue
+            quality_warnings = []
+            if no_speech > 0.55:
+                quality_warnings.append('high_no_speech_probability')
+            if avg_logprob < -1.1:
+                quality_warnings.append('low_average_log_probability')
+            if compression > 2.4:
+                quality_warnings.append('high_compression_ratio')
 
             full_text_list.append(text_cleaned)
-            segments_data.append({
+            segment_data = {
                 'id': len(segments_data),
                 'start': round(s.start, 2),
                 'end': round(s.end, 2),
                 'text': text_cleaned,
                 'speaker': 'Speaker 1',
-                'no_speech_prob': round(no_speech, 3)
-            })
+                'no_speech_prob': round(no_speech, 3),
+                'avg_logprob': round(avg_logprob, 3),
+                'compression_ratio': round(compression, 3),
+                'quality': 'low_confidence' if quality_warnings else 'normal',
+                'quality_warnings': quality_warnings,
+            }
+            segments_data.append(segment_data)
+            if quality_warnings:
+                low_confidence_segments.append({
+                    'id': segment_data['id'],
+                    'start': segment_data['start'],
+                    'end': segment_data['end'],
+                    'warnings': quality_warnings,
+                })
             
         proc_time = round(time.time() - t0, 2)
         duration = round(info.duration, 2)
@@ -259,11 +293,9 @@ class AudioTranscriber:
                 pass
 
         full_text = ' '.join(full_text_list).strip()
-        meaningful_words = [
-            w for w in re.findall(r'\b\w+\b', full_text.lower(), re.UNICODE)
-            if len(w) > 1 and w not in prompt_keywords
-        ]
-        has_speech = len(segments_data) > 0 and len(meaningful_words) >= 2
+        # Preserve decoder output.  Quality warnings are exposed to callers;
+        # they are not a licence to silently delete possible speech.
+        has_speech = bool(segments_data)
                 
         return {
             'text': full_text if has_speech else '',
@@ -277,6 +309,16 @@ class AudioTranscriber:
             'segments': segments_data if has_speech else [],
             'has_speech': has_speech,
             'silence_detected': not has_speech,
+            'transcription_settings': {
+                'task': 'transcribe',
+                'beam_size': self.beam_size,
+                'language_mode': 'auto' if language in (None, '', 'auto') else 'explicit',
+                'vad_filter': vad_filter,
+            },
+            'quality_warnings': {
+                'low_confidence_segment_count': len(low_confidence_segments),
+                'low_confidence_segments': low_confidence_segments,
+            },
             'audio_energy': {
                 'rms': round(energy['rms'], 6),
                 'peak': round(energy['peak'], 6)

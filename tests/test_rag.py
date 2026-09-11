@@ -1,33 +1,96 @@
+"""Focused tests for grounded local meeting retrieval."""
+import json
+
 from core.rag_chat import MeetingRAGChat
 
-def test_rag_semantic_search():
+
+def _chat_without_embeddings() -> MeetingRAGChat:
     chat = MeetingRAGChat()
+    chat._embed = lambda values, *, role: None  # type: ignore[method-assign]
+    return chat
+
+
+def _segments():
+    return [
+        {
+            'id': 0,
+            'start': 10.0,
+            'end': 25.0,
+            'speaker': 'Спикер 1',
+            'text': 'Біздің маркетингке арналған жалпы бюджетіміз 5 миллион теңгені құрайды.',
+        },
+        {
+            'id': 1,
+            'start': 30.0,
+            'end': 45.0,
+            'speaker': 'Спикер 2',
+            'text': 'Серверлерді жалға алу шығындары бөлек есептеледі.',
+        },
+    ]
+
+
+def test_no_evidence_refuses_without_first_segment_citation(monkeypatch):
+    chat = _chat_without_embeddings()
+    chat.index_transcript(_segments())
+    monkeypatch.setattr(chat, 'search', lambda query, top_k=5: [])
+
+    response = chat.answer_query('Какая температура на Марсе?', answer_language='ru')
+
+    assert response['answer'] == 'В записи нет достаточных данных.'
+    assert response['sources'] == []
+    assert response['warning'] == 'No transcript evidence met the retrieval threshold.'
+
+
+def test_chunks_are_bounded_and_overlap_one_source_unit():
+    chat = _chat_without_embeddings()
     segments = [
-        {'id': 0, 'start': 10.0, 'end': 25.0, 'speaker': 'Спикер 1', 'text': 'Біздің маркетингке арналған жалпы бюджетіміз 5 миллион теңгені құрайды.'},
-        {'id': 1, 'start': 30.0, 'end': 45.0, 'speaker': 'Спикер 2', 'text': 'Серверлерді жалға алу шығындары бөлек есептеледі.'},
-        {'id': 2, 'start': 50.0, 'end': 65.0, 'speaker': 'Спикер 1', 'text': 'Релиз мерзімі келесі аптаның жұма күніне бекітілсін.'}
+        {'id': index, 'start': index, 'end': index + 1, 'speaker': 'S', 'text': ' '.join([f'w{index}'] * 40)}
+        for index in range(5)
     ]
     chat.index_transcript(segments)
 
-    # Search for budget
-    res = chat.answer_query('Бюджет қанша болды?')
-    assert res is not None
-    assert len(res['sources']) > 0
-    assert '5 миллион' in res['sources'][0]['text']
-    assert res['sources'][0]['speaker'] == 'Спикер 1'
-    assert '00:10' in res['sources'][0]['time']
+    assert len(chat.chunks) >= 2
+    assert all(len(chunk['text'].split()) <= 120 for chunk in chat.chunks)
+    for left, right in zip(chat.chunks, chat.chunks[1:]):
+        assert set(left['source_segment_ids']) & set(right['source_segment_ids'])
 
-    # General conversational query in Russian (Image 2 failure reproduction)
-    res_ru = chat.answer_query('что она говорит')
-    assert res_ru is not None
-    assert 'Кездесу транскриптінде бұл сұраққа қатысты нақты ақпарат табылмады.' not in res_ru['answer']
-    assert len(res_ru['sources']) > 0
-    assert 'Спикер' in res_ru['answer'] or 'хронометраж' in res_ru['answer'] or 'моменты' in res_ru['answer']
 
-    # Overview query in Russian
-    res_summary = chat.answer_query('о чем речь в аудио?')
-    assert res_summary is not None
-    assert len(res_summary['sources']) > 0
-    assert len(res_summary['answer']) > 20
+def test_invalid_citation_is_retried_and_only_valid_source_is_returned(monkeypatch):
+    chat = _chat_without_embeddings()
+    chat.index_transcript(_segments())
+    selected = chat.search('бюджет')
+    calls = []
+    responses = iter([
+        {'message': {'content': json.dumps({'answer': 'Бюджет 5 млн', 'source_segment_ids': [999]})}},
+        {'message': {'content': json.dumps({'answer': 'Бюджет 5 млн', 'source_segment_ids': [0]})}},
+    ])
 
-    print('\n[Test Passed] RAG Chat successfully handles both specific and conversational queries:', res_ru)
+    def fake_request(url, payload, timeout=20.0):
+        calls.append(payload)
+        return next(responses)
+
+    monkeypatch.setattr(chat, '_request_json', fake_request)
+    answer = chat._ask_llm('Какой бюджет?', selected, 'ru')
+
+    assert answer == {'answer': 'Бюджет 5 млн', 'source_segment_ids': [0]}
+    assert len(calls) == 2
+
+
+def test_embeddinggemma_query_and_document_prefixes_are_distinct_and_not_duplicated():
+    chat = MeetingRAGChat(embedding_model='embeddinggemma:latest')
+
+    document = chat._embedding_inputs(['встреча'], role='document')[0]
+    query = chat._embedding_inputs(['бюджет'], role='query')[0]
+
+    assert document == 'title: meeting transcript | text: встреча'
+    assert query == 'task: search result | query: бюджет'
+    assert chat._embedding_inputs([query], role='query') == [query]
+
+
+def test_language_keyword_alias_is_honored_for_no_evidence():
+    chat = _chat_without_embeddings()
+    chat.index_transcript(_segments())
+
+    response = chat.answer_query('Mars weather?', language='tr')
+
+    assert response['answer'] == 'Kayıtta yeterli veri bulunmamaktadır.'

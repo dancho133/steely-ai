@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings
 # Set strict offline environment flags (Hackathon P0 rule)
 os.environ['HF_HUB_OFFLINE'] = '1'
 os.environ['TRANSFORMERS_OFFLINE'] = '1'
+os.environ['OLLAMA_NO_CLOUD'] = '1'
 
 # Locate and register CUDA DLL directories for CTranslate2 on Windows
 def register_cuda_dlls():
@@ -67,5 +68,10 @@ class Settings:
     # Offline LLM settings (Ollama / Local)
     LLM_API_BASE: str = os.getenv('LLM_API_BASE', 'http://127.0.0.1:11434/v1')
     LLM_MODEL: str = os.getenv('LLM_MODEL', 'qwen2.5:3b')
+    EMBEDDING_MODEL: str = os.getenv('EMBEDDING_MODEL', 'embeddinggemma:latest')
+    OLLAMA_TIMEOUT_SECONDS: float = float(os.getenv('OLLAMA_TIMEOUT_SECONDS', '30'))
+    MAX_UPLOAD_BYTES: int = 100 * 1024 * 1024
+    SUPPORTED_AUDIO_EXTENSIONS = {'.mp3', '.wav', '.m4a'}
+    SUPPORTED_LANGUAGES = {'auto', 'kk', 'ru', 'en', 'uk', 'tr'}
 
 settings = Settings()

@@ -72,8 +72,17 @@ def test_api_transcribe_silent_audio(tmp_path):
             data={'num_speakers': 2}
         )
         
-    assert resp.status_code == 200
+    assert resp.status_code in (200, 202)
     data = resp.json()
+    if resp.status_code == 202:
+        import time
+        job_id = data['job_id']
+        for _ in range(50):
+            res = client.get(f'/api/jobs/{job_id}')
+            data = res.json()
+            if data.get('stage') in ('done', 'error'):
+                break
+            time.sleep(0.05)
     assert data['has_speech'] is False
     assert 'Аудиожазбада анық сөз/сөйлеу анықталмады' in data['warning']
     assert len(data['segments']) == 0

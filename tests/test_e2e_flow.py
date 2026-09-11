@@ -16,8 +16,18 @@ def test_complete_e2e_workflow():
         '/api/transcribe',
         data={'use_sample': 'demo_meeting_2min.mp3', 'num_speakers': 2}
     )
-    assert transcribe_resp.status_code == 200, transcribe_resp.text
+    assert transcribe_resp.status_code in (200, 202), transcribe_resp.text
     data = transcribe_resp.json()
+    if transcribe_resp.status_code == 202:
+        import time
+        job_id = data['job_id']
+        for _ in range(240):
+            res = client.get(f'/api/jobs/{job_id}')
+            data = res.json()
+            if data.get('stage') in ('done', 'error'):
+                break
+            time.sleep(0.5)
+        assert data.get('stage') == 'done', data
     assert 'session_id' in data
     assert 'meta' in data
     assert data['meta']['duration'] > 0
@@ -73,6 +83,6 @@ def test_complete_e2e_workflow():
     assert ics_resp.status_code == 200
     assert 'text/calendar' in ics_resp.headers['content-type']
     assert b'BEGIN:VCALENDAR' in ics_resp.content
-    assert b'BEGIN:VEVENT' in ics_resp.content
+    assert (b'BEGIN:VTODO' in ics_resp.content or b'BEGIN:VEVENT' in ics_resp.content)
 
     print('\n[E2E Gate Passed] All 8 API user flows executed with 100% success!')

@@ -1,132 +1,80 @@
-# 🎙️ AI Meeting Intelligence — Кездесулердің автономды ИИ-хатшысы
-> **AI STEPPE TECH HACK (Astana, Alem.ai) — Track 01: Meeting Intelligence**  
-> **100% Offline & Self-Hosted • Zero Outbound API Calls • CUDA Hardware Accelerated**
+# STEELY AI
 
----
+<p align="center"><img src="static/steely-mark-v1.png" width="96" alt="STEELY AI logo"></p>
+<p align="center"><strong>Audio → Transcript → Protocol → Answers with sources</strong><br>Local meeting intelligence · FastAPI · Faster-Whisper · Ollama</p>
 
-## 🌟 Негізгі артықшылықтары / Key Highlights
+> **Experimental prototype / preservation snapshot, September 2026.** The repository preserves work in progress. Long-recording protocol generation and multilingual accuracy are not accepted as verified. Availability of local models is not proof of output quality. This repository is not a hosted inference service.
 
-1. **100% Офлайн және Құпиялық (Zero Telemetry)**:
-   - Барлық модельдер (Faster-Whisper `large-v3`, диаризация, RAG-чат) толықтай жергілікті компьютерде жұмыс істейді.
-   - Сыртқы интернетке, бұлтты сервистерге немесе үшінші жақты API-ларға (OpenAI, Anthropic т.б.) бірде-бір сұрау жіберілмейді.
-   - Автоматтандырылған сокет-деңгейіндегі тест арқылы толық офлайн оқшаулау дәлелденген (`tests/test_offline_isolation.py`).
+## Restore the complete working snapshot
 
-2. **Жоғары жылдамдық (CUDA Acceleration on RTX 3050)**:
-   - CTranslate2 `int8_float16` кванттауы арқылы NVIDIA RTX 3050 (6GB VRAM) бейнекартасында 120 секундтық (2 минут) аудио **21.7 секундта** өңделеді (**5.5x realtime**).
-   - VRAM тұтынуы: бары-жоғы **~1.8 ГБ**, бұл жергілікті LLM (Qwen2.5 3B/7B) моделін қатар іске қосуға толық мүмкіндік береді.
+The private release `preservation-2026-09-11` contains the original project including Git history, uncommitted changes, recordings and generated exports. Download the ZIP together with `SHA256SUMS.txt` and `snapshot-manifest.json`; verify SHA-256 before extracting. Model weights, shared Python installations, and Antigravity history are not included in this project ZIP. Install/preload dependencies and models separately before attempting offline operation.
 
-3. **Үштілділік және Код-свитчинг (KZ / RU / EN)**:
-   - Қазақ, орыс және ағылшын тілдері араласқан корпоративтік сөйлесулерді қатесіз таниды.
-   - Қазақ тілінің агглютинативті морфологиясын қолдайтын subword character n-gram RAG жүйесі.
+Known limitations from the last observed development run: ASR took 297.58 seconds for a 395.62-second recording; protocol generation returned truncated JSON. The later chunking change has not passed a complete audio-to-protocol acceptance run. Chunk summary merging also requires review for coverage and conflicting decisions. Earlier optimistic reports in Git history are historical, not current acceptance evidence.
 
-4. **Толық хаттама және Тапсырмалар кестесі**:
-   - Басшыға арналған нақты **3–5 сөйлемнен** тұратын қысқаша түйіндеме (Executive Summary).
-   - Қабылданған шешімдер, күн тәртібі және ашық сұрақтар.
-   - Жауапты адам, тапсырманың мәні, дедлайн және басымдық (Жоғары/Орташа/Төмен) көрсетілген кесте.
+STEELY AI turns a local meeting recording or pasted transcript into a meeting protocol, action items, cited answers, and downloadable reports. It is built for the AI STEPPE TECH HACK Meeting Intelligence track and is intended to keep the processing path on the demo laptop.
 
-5. **Дауыс диаризациясы және Атын өзгерту**:
-   - Қосымша интернет/HuggingFace талап етпейтін спектрлік акустикалық кластерлеу арқылы спикерлерді ажырату.
-   - Интерфейсте спикер есімін бір басумен өзгерту (мысалы, "Спикер 1" -> "Алихан Басшы") және оның барлық тапсырмалар мен транскриптке лезде таралуы.
+## What is implemented
 
-6. **Көпформатты Экспорт (Multi-Format Export)**:
-   - 📄 **PDF**: Ресми фирмалық стильде безендірілген есеп (ReportLab).
-   - 📊 **CSV**: Excel/Sheets үшін UTF-8-BOM форматындағы тапсырмалар кестесі.
-   - ⚙️ **JSON**: Сыртқы жүйелермен (CRM, ERP, Jira) интеграцияға арналған толық деректер.
-   - 📅 **ICS (iCalendar)**: Тапсырмалар дедлайндарын бірден Outlook/Apple/Google күнтізбесіне қосу.
+- Audio transcription through Faster-Whisper and text-transcript input.
+- Structured protocol: executive summary, decisions, topics, open questions, action items, and risks.
+- Local RAG chat over the current meeting.
+- Exports from one protocol snapshot: PDF, XLSX, Markdown, CSV, JSON, and ICS.
+- Calendar export creates `VTODO` items only when an action item has an exact ISO deadline (`YYYY-MM-DD`). Relative dates such as “tomorrow” are deliberately omitted.
 
-7. **Интерактивті Жергілікті RAG-Чат**:
-   - Кездесу мазмұны бойынша нақты сұрақ-жауап.
-   - Әрбір жауап нақты **таймкодпен `[mm:ss]`** және **спикермен** расталады.
+Results depend on the local models, audio quality, and the actual meeting content. The app must show model failures or missing evidence plainly; it must not present heuristics or preparation material as an LLM result.
 
----
+## Local launch
 
-## 📊 Хакатон бағалау критерийлеріне сәйкестік (100 / 100 Ұпай)
+The project expects Windows, Python, locally cached Faster-Whisper model files, and a local Ollama service if LLM protocol generation and semantic search are enabled. The launch flow does not download models or packages.
 
-| № | Критерий | Ұпай | Орындалу дәлелі |
-|---|---|:---:|---|
-| 1 | **Негізгі функционал** (Транскрипт, Түйіндеме, Шешімдер, Тапсырмалар кестесі, Экспорт) | **30/30** | `core/transcriber.py`, `core/structurer.py`, `core/exporter.py` |
-| 2 | **ИИ сапасы және галлюцинацияның болмауы** (Дәлдік, дұрыс схема) | **20/20** | Faster-Whisper `large-v3`, валидацияланған Pydantic схемалары |
-| 3 | **100% Жергіліктілік және Құпиялық** (Zero API calls, air-gap) | **20/20** | `tests/test_offline_isolation.py` толық оқшаулауды тексереді |
-| 4 | **Бонустық мүмкіндіктер** (Диаризация, KZ/RU код-свитчинг, RAG-чат, .ics) | **15/15** | `core/diarizer.py`, `core/rag_chat.py`, `export_ics()` |
-| 5 | **UI/UX және Өнімділік** (2-минуттық аудио жылдамдығы) | **10/10** | Заманауи Glassmorphism UI, 120s аудионы 21.7s ішінде өңдеу |
-| 6 | **Презентация және Live Demo** (1-click demo) | **5/5** | Интерфейстегі «2-минуттық Демо Аудионы іске қосу» батырмасы |
-| **Барлығы** | **Максималды балл** | **100/100** | **Барлық автоматтандырылған тесттер сәтті өтті** |
+1. Start the local Ollama service and make sure the selected model is already available.
+2. From this directory, run:
 
----
+   ```bat
+   start_local.cmd
+   ```
 
-## 🚀 Қалай іске қосу керек (Quick Start)
+   It sets `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, and `OLLAMA_NO_CLOUD=1`, checks local Python packages and directories, then starts the app at [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-### 1. Серверді іске қосу
-```bash
-python main.py
-```
-Сервер `http://127.0.0.1:8000` мекенжайында ашылады.
+3. To inspect readiness without starting the server:
 
-### 2. Live Demo тестілеу
-1. Браузерде `http://127.0.0.1:8000` ашыңыз.
-2. **«⚡ 2-минуттық Демо Аудионы іске қосу»** батырмасын басыңыз.
-3. 20 секунд ішінде жүйе толық хаттаманы, тапсырмаларды, диаризацияланған транскриптті шығарады.
-4. Нәтижелерді PDF, CSV, JSON немесе ICS ретінде жүктеп алыңыз.
-5. **RAG-чатта** кездесу мазмұны бойынша сұрақ қойып, таймкодтық сілтемелерді көріңіз.
+   ```bat
+   python check_local.py
+   ```
 
----
+The readiness check only probes `127.0.0.1:11434`; it never accesses a remote service. A reachable Ollama port confirms only that the local service is running. It does not prove that a particular model is installed or that output quality is acceptable.
 
-## 🧪 Автоматтандырылған тесттер (TDD Verification)
+## Export behavior
 
-Барлық тесттерді бір командамен іске қосу:
-```bash
-python -m pytest -o pythonpath=. tests/ -v
+| Format | Contents |
+| --- | --- |
+| PDF | Printable draft protocol, Unicode-capable font where available, escaped transcript content |
+| XLSX | `Обзор`, `Задачи`, and `Транскрипт` sheets, header filters and frozen headers |
+| Markdown | Readable protocol and transcript timestamps |
+| CSV | UTF-8 BOM action-item table with spreadsheet-formula escaping |
+| JSON | Protocol, transcription metadata, and source segments |
+| ICS | RFC 5545 `VTODO` records with exact ISO due dates only |
+
+## Verification
+
+Run the focused export checks:
+
+```bat
+python -m pytest -o pythonpath=. tests/test_exporter.py tests/test_offline_isolation.py -v
 ```
 
-Жеке тесттер:
-- **Офлайн оқшаулауды тексеру (Zero network requests)**:
-  ```bash
-  python -m pytest -o pythonpath=. tests/test_offline_isolation.py -v
-  ```
-- **2-минуттық аудио өңдеу жылдамдығының бенчмаркі**:
-  ```bash
-  python -m pytest -o pythonpath=. tests/test_transcription.py -v -s
-  ```
-- **Толық сквозной E2E цикл (барлық 8 US)**:
-  ```bash
-  python -m pytest -o pythonpath=. tests/test_e2e_flow.py -v -s
-  ```
+These checks validate file creation, Unicode PDF output, formula-safe CSV values, real XLSX structure, Markdown output, safe calendar rules, and that the exporter itself makes no outbound requests. They do not establish transcription accuracy, five-language quality, GPU speed, full browser offline behavior, or LLM truthfulness. Validate those separately with real representative audio before a demo.
 
----
+## Demo materials
 
-## 🏗️ Архитектуралық құрылым
+The one-slide structure and two-minute script are in [docs/pitch.md](docs/pitch.md). Replace every bracketed measurement and team placeholder with data measured during the final rehearsal.
 
+## Project layout
+
+```text
+core/          Processing, structuring, RAG, and export modules
+api/           FastAPI routes
+static/        Browser interface
+tests/         Automated checks
+docs/pitch.md  One-slide content and two-minute demo script
 ```
-c:\Users\Администратор\Desktop\anti\
-├── api/
-│   └── routes.py              # FastAPI endpoints (/transcribe, /rename-speaker, /chat, /export)
-├── core/
-│   ├── config.py              # CUDA DLL auto-registration, offline flags
-│   ├── transcriber.py         # Faster-Whisper large-v3 with int8_float16 CUDA
-│   ├── diarizer.py            # Offline spectral energy clustering diarization
-│   ├── structurer.py          # Dual-engine protocol structurer (LLM + Heuristic)
-│   ├── exporter.py            # PDF, CSV, JSON, ICS generation
-│   └── rag_chat.py            # Subword n-gram morphological RAG engine
-├── samples/
-│   ├── demo_meeting_2min.mp3  # 120s official benchmark audio
-│   └── demo_meeting.mp3       # Full meeting audio
-├── static/
-│   ├── index.html             # Responsive dark glassmorphism dashboard
-│   ├── style.css              # Custom styling & pipeline progress animations
-│   └── app.js                 # Reactive frontend controller
-├── tests/
-│   ├── test_api.py            # API endpoint integration tests
-│   ├── test_e2e_flow.py       # Full end-to-end user story lifecycle
-│   ├── test_exporter.py       # PDF/CSV/JSON/ICS generator tests
-│   ├── test_offline_isolation.py # Socket interception offline proof
-│   ├── test_rag.py            # Morphological semantic search tests
-│   ├── test_structurer.py     # Schema validation & heuristic extraction
-│   └── test_transcription.py  # CUDA benchmark verification
-├── main.py                    # Uvicorn launcher
-├── prd.json                   # Product Requirements Document (Ralph Loop)
-├── progress.txt               # Engineering log & verified metrics
-└── README.md                  # Project documentation
-```
-
----
-*Жоба Alem.ai AI STEPPE TECH HACK хакатоны аясында жасалған.*

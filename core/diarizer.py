@@ -112,11 +112,33 @@ class SpeakerDiarizer:
         if not os.path.exists(audio_path):
             return segments
 
+        data = None
+        sr = 16000
         try:
             data, sr = sf.read(audio_path)
             if data.ndim > 1:
                 data = np.mean(data, axis=1)
         except Exception:
+            try:
+                import subprocess, tempfile
+                with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp:
+                    tmp_wav = tmp.name
+                res = subprocess.run(
+                    ['ffmpeg', '-y', '-i', str(audio_path), '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', tmp_wav],
+                    capture_output=True, text=True
+                )
+                if res.returncode == 0 and os.path.exists(tmp_wav):
+                    data, sr = sf.read(tmp_wav)
+                    if data.ndim > 1:
+                        data = np.mean(data, axis=1)
+                    try:
+                        os.remove(tmp_wav)
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+
+        if data is None or len(data) == 0:
             return segments
 
         features = []
