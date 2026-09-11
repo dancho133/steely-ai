@@ -218,19 +218,27 @@ function renderResults(data) {
 
   // Decisions
   pDecisions.innerHTML = '';
-  (data.protocol.decisions || []).forEach(d => {
-    const li = document.createElement('li');
-    li.textContent = d;
-    pDecisions.appendChild(li);
-  });
+  if (!data.protocol.decisions || data.protocol.decisions.length === 0) {
+    pDecisions.innerHTML = '<li style="color: var(--text-muted); list-style: none;">Шешімдер тіркелмеді</li>';
+  } else {
+    data.protocol.decisions.forEach(d => {
+      const li = document.createElement('li');
+      li.textContent = d;
+      pDecisions.appendChild(li);
+    });
+  }
 
   // Open questions
   pOpenQuestions.innerHTML = '';
-  (data.protocol.open_questions || []).forEach(q => {
-    const li = document.createElement('li');
-    li.textContent = q;
-    pOpenQuestions.appendChild(li);
-  });
+  if (!data.protocol.open_questions || data.protocol.open_questions.length === 0) {
+    pOpenQuestions.innerHTML = '<li style="color: var(--text-muted); list-style: none;">Ашық сұрақтар анықталмады</li>';
+  } else {
+    data.protocol.open_questions.forEach(q => {
+      const li = document.createElement('li');
+      li.textContent = q;
+      pOpenQuestions.appendChild(li);
+    });
+  }
 
   // Topics
   pTopics.innerHTML = '';
@@ -335,6 +343,11 @@ async function sendChat() {
 
   appendChatMsg('user', q);
   chatInput.value = '';
+
+  if (!currentSegments || currentSegments.length === 0) {
+    appendChatMsg('assistant', 'Аудиожазбада сөйлеу анықталмағандықтан, сұрақтарға жауап беру мүмкін емес. Анық сөзі бар аудио жүктеңіз.');
+    return;
+  }
 
   const loadingMsg = appendChatMsg('assistant', 'Ойлануда...');
 

@@ -98,7 +98,7 @@ async def process_audio(
     # Step 1: Transcribe (Lazy loads model on first use)
     engine = get_transcriber()
     transcription = engine.transcribe(audio_path)
-    has_speech = transcription.get('has_speech', True) and len(transcription.get('segments', [])) > 0
+    has_speech = transcription.get('has_speech', False) and len(transcription.get('segments', [])) > 0
 
     if not has_speech:
         segments = []

@@ -19,13 +19,12 @@ def create_synthetic_silent_wav(tmp_path: Path, duration_s: float = 3.0, sr: int
     sf.write(str(wav_path), samples, sr)
     return wav_path
 
-def test_analyze_audio_energy_real_file():
-    user_file = Path('uploads/9ee62b6c.wav')
-    if user_file.exists():
-        energy = AudioTranscriber.analyze_audio_energy(str(user_file))
-        assert energy['is_silent'] is True
-        assert energy['rms'] < 0.0003
-        assert energy['duration'] > 30.0
+def create_ambient_noise_wav(tmp_path: Path, duration_s: float = 4.0, sr: int = 16000) -> Path:
+    wav_path = tmp_path / 'test_ambient_noise.wav'
+    # Realistic faint room tone / microphone noise floor (RMS ~ 0.001)
+    samples = np.random.normal(0, 0.001, int(duration_s * sr)).astype(np.float32)
+    sf.write(str(wav_path), samples, sr)
+    return wav_path
 
 def test_analyze_audio_energy_synthetic(tmp_path):
     wav_path = create_synthetic_silent_wav(tmp_path)
@@ -33,6 +32,13 @@ def test_analyze_audio_energy_synthetic(tmp_path):
     assert energy['is_silent'] is True
     assert energy['rms'] == 0.0
     assert energy['duration'] == 3.0
+
+def test_analyze_audio_energy_ambient_noise(tmp_path):
+    wav_path = create_ambient_noise_wav(tmp_path)
+    energy = AudioTranscriber.analyze_audio_energy(str(wav_path))
+    assert energy['is_silent'] is True
+    assert energy['rms'] < 0.002
+    assert energy['duration'] == 4.0
 
 def test_transcribe_silent_audio_fast_return(tmp_path):
     wav_path = create_synthetic_silent_wav(tmp_path)
@@ -44,6 +50,17 @@ def test_transcribe_silent_audio_fast_return(tmp_path):
     assert result['text'] == ''
     assert len(result['segments']) == 0
     assert result['processing_time'] < 2.0  # Fast short-circuit without running heavy Whisper model
+
+def test_transcribe_ambient_noise_fast_return(tmp_path):
+    wav_path = create_ambient_noise_wav(tmp_path)
+    transcriber = AudioTranscriber()
+    result = transcriber.transcribe(str(wav_path))
+    
+    assert result['has_speech'] is False
+    assert result['silence_detected'] is True
+    assert result['text'] == ''
+    assert len(result['segments']) == 0
+    assert result['processing_time'] < 2.0
 
 def test_api_transcribe_silent_audio(tmp_path):
     wav_path = create_synthetic_silent_wav(tmp_path)
@@ -84,3 +101,18 @@ def test_api_transcribe_silent_audio(tmp_path):
 
     ics_resp = client.get('/api/export/ics')
     assert ics_resp.status_code == 200
+
+def test_prompt_hallucination_gating():
+    structurer = ProtocolStructurer()
+    # If transcript only contains prompt regurgitation tokens (e.g. "Хаттама", "Күн тәртібі")
+    p1 = structurer.process('Хаттама', [{'id': 0, 'text': 'Хаттама', 'speaker': 'Speaker 1'}])
+    assert len(p1.decisions) == 0
+    assert len(p1.action_items) == 0
+    assert len(p1.topics) == 0
+    assert 'анық сөз/сөйлеу анықталмады' in p1.executive_summary
+
+    p2 = structurer.process('Күн тәртібі, хаттама', [{'id': 0, 'text': 'Күн тәртібі, хаттама', 'speaker': 'Speaker 1'}])
+    assert len(p2.decisions) == 0
+    assert len(p2.action_items) == 0
+    assert len(p2.topics) == 0
+    assert 'анық сөз/сөйлеу анықталмады' in p2.executive_summary

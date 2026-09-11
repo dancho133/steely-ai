@@ -52,26 +52,42 @@ class AudioTranscriber:
 
     @staticmethod
     def analyze_audio_energy(audio_path: str) -> Dict[str, Any]:
-        """Calculates RMS energy and peak amplitude to detect silence or near-silence."""
+        """Calculates RMS energy, peak amplitude, and speech frame ratio to detect silence or near-silence."""
         try:
             data, sr = sf.read(audio_path)
             if data.ndim > 1:
                 data = np.mean(data, axis=1)
             duration = float(len(data) / sr) if sr > 0 else 0.0
             if len(data) == 0:
-                return {'rms': 0.0, 'peak': 0.0, 'duration': 0.0, 'is_silent': True}
+                return {'rms': 0.0, 'peak': 0.0, 'duration': 0.0, 'speech_ratio': 0.0, 'is_silent': True}
+            
             rms = float(np.sqrt(np.mean(data**2)))
             peak = float(np.max(np.abs(data)))
-            # Silence threshold: RMS below 0.0003 and peak below 0.005 is essentially pure silence or faint hiss
-            is_silent = rms < 0.0003 and peak < 0.005
+            
+            # Frame-level active speech check (50ms chunks)
+            frame_len = int(sr * 0.05)
+            if frame_len > 0 and len(data) >= frame_len:
+                num_frames = len(data) // frame_len
+                frames = data[:num_frames * frame_len].reshape(num_frames, frame_len)
+                frame_rms = np.sqrt(np.mean(frames**2, axis=1))
+                speech_frames = int(np.sum(frame_rms > 0.005))
+                speech_ratio = float(speech_frames / num_frames)
+            else:
+                speech_ratio = 1.0 if rms > 0.005 else 0.0
+
+            # Silence criteria:
+            # 1. Very low overall RMS & peak (pure silence or faint ambient mic floor)
+            # 2. Or less than 2% of the audio contains energy exceeding the speech floor
+            is_silent = (rms < 0.0015 and peak < 0.025) or (speech_ratio < 0.02 and rms < 0.003)
             return {
                 'rms': rms,
                 'peak': peak,
                 'duration': round(duration, 2),
+                'speech_ratio': round(speech_ratio, 3),
                 'is_silent': is_silent
             }
         except Exception:
-            return {'rms': 1.0, 'peak': 1.0, 'duration': 0.0, 'is_silent': False}
+            return {'rms': 1.0, 'peak': 1.0, 'duration': 0.0, 'speech_ratio': 1.0, 'is_silent': False}
 
     def convert_audio_to_wav(self, input_path: str) -> str:
         in_p = Path(input_path)
@@ -97,8 +113,17 @@ class AudioTranscriber:
                 beam_size=settings.BEAM_SIZE,
                 language=language,
                 initial_prompt=settings.MULTILINGUAL_PROMPT,
+                condition_on_previous_text=False,
                 vad_filter=vad_filter,
-                vad_parameters=dict(min_silence_duration_ms=500, speech_pad_ms=200)
+                vad_parameters=dict(
+                    threshold=0.5,
+                    min_speech_duration_ms=250,
+                    min_silence_duration_ms=1000,
+                    speech_pad_ms=200
+                ),
+                no_speech_threshold=0.6,
+                log_prob_threshold=-1.0,
+                compression_ratio_threshold=2.4
             )
             # Collect to trigger execution and catch runtime DLL errors
             collected = list(segments_gen)
@@ -123,7 +148,7 @@ class AudioTranscriber:
 
         t0 = time.time()
 
-        # Step A: Check raw audio signal energy for absolute silence
+        # Step A: Check raw audio signal energy for silence/near-silence
         energy = self.analyze_audio_energy(audio_path)
         if energy['is_silent']:
             proc_time = round(time.time() - t0, 2)
@@ -148,17 +173,28 @@ class AudioTranscriber:
         clean_audio = self.convert_audio_to_wav(audio_path)
         collected_segs, info = self._run_transcribe(clean_audio, language, vad_filter)
         
+        prompt_keywords = {
+            'күн', 'тәртібі', 'күнтәртібі', 'хаттама', 'хабтама', 'қабылданған', 'шешімдер',
+            'басымдық', 'тапсырмалар', 'кестесі', 'дедлайн', 'жауапты', 'адам', 'бюджет',
+            'проект', 'релиз', 'sprint', 'review', 'action', 'items', 'протокол'
+        }
+
         hallucination_phrases = {
             'субтитры', 'редактор субтитров', 'переводчик', 'amara.org',
             'thank you for watching', 'thanks for watching', 'subscribe',
-            'продолжение следует', 'mbc', 'yts.am', 'подпишитесь'
+            'продолжение следует', 'mbc', 'yts.am', 'подпишитесь',
+            'хаттама', 'хабтама', 'күн тәртібі', 'протокол'
         }
 
         segments_data = []
         full_text_list = []
         for s in collected_segs:
             no_speech = getattr(s, 'no_speech_prob', 0.0)
-            if no_speech > 0.65:
+            avg_logprob = getattr(s, 'avg_logprob', 0.0)
+            compression = getattr(s, 'compression_ratio', 1.0)
+
+            # Strict segment gating against noise and hallucinations
+            if no_speech > 0.55 or avg_logprob < -1.1 or compression > 2.4:
                 continue
 
             text_cleaned = s.text.strip()
@@ -172,6 +208,14 @@ class AudioTranscriber:
 
             lower_t = text_cleaned.lower().strip('.!? ')
             if any(h in lower_t for h in hallucination_phrases):
+                continue
+
+            # Check if segment words are purely regurgitated from initial prompt
+            seg_words = [w for w in re.findall(r'\b\w+\b', lower_t, re.UNICODE) if len(w) > 1]
+            if not seg_words:
+                continue
+            if all(w in prompt_keywords for w in seg_words):
+                # Pure prompt hallucination with no actual dialogue content
                 continue
 
             full_text_list.append(text_cleaned)
@@ -195,8 +239,11 @@ class AudioTranscriber:
                 pass
 
         full_text = ' '.join(full_text_list).strip()
-        words = [w for w in re.findall(r'\b\w+\b', full_text, re.UNICODE) if len(w) > 1]
-        has_speech = len(segments_data) > 0 and len(words) >= 2
+        meaningful_words = [
+            w for w in re.findall(r'\b\w+\b', full_text.lower(), re.UNICODE)
+            if len(w) > 1 and w not in prompt_keywords
+        ]
+        has_speech = len(segments_data) > 0 and len(meaningful_words) >= 2
                 
         return {
             'text': full_text if has_speech else '',

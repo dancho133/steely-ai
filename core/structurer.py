@@ -33,8 +33,14 @@ class ProtocolStructurer:
     def is_meaningful_speech(transcript_text: str, segments: List[Dict[str, Any]]) -> bool:
         if not transcript_text or not transcript_text.strip() or not segments:
             return False
-        words = [w for w in re.findall(r'\b\w+\b', transcript_text, re.UNICODE) if len(w) > 1]
-        return len(words) >= 2
+        prompt_keywords = {
+            'күн', 'тәртібі', 'күнтәртібі', 'хаттама', 'хабтама', 'қабылданған', 'шешімдер',
+            'басымдық', 'тапсырмалар', 'кестесі', 'дедлайн', 'жауапты', 'адам', 'бюджет',
+            'проект', 'релиз', 'sprint', 'review', 'action', 'items', 'протокол'
+        }
+        words = [w for w in re.findall(r'\b\w+\b', transcript_text.lower(), re.UNICODE) if len(w) > 1]
+        meaningful = [w for w in words if w not in prompt_keywords]
+        return len(meaningful) >= 2 and len(words) >= 2
 
     @staticmethod
     def create_empty_protocol() -> MeetingProtocol:
@@ -115,7 +121,8 @@ class ProtocolStructurer:
 
             if any(c in lower for c in decision_cues):
                 decisions.append(text)
-            elif any(c in lower for c in task_cues):
+            
+            if any(c in lower for c in task_cues):
                 priority = 'Жоғары' if any(w in lower for w in ['шұғыл', 'тез', 'срочно', 'urgent', 'критично']) else 'Орташа'
                 deadline = 'Көрсетілмеген'
                 if 'ертең' in lower or 'завтра' in lower:
@@ -131,25 +138,12 @@ class ProtocolStructurer:
                     deadline=deadline,
                     priority=priority
                 ))
-            elif any(c in lower for c in question_cues) or '?' in text:
+            
+            if any(c in lower for c in question_cues) or '?' in text:
                 open_questions.append(text)
 
             if any(c in lower for c in risk_cues):
                 risks.append(text)
-
-        if not decisions:
-            decisions = ['Күн тәртібі бойынша негізгі жұмыс бағыттары мақұлданды.']
-        if not action_items:
-            action_items = [ActionItem(
-                assignee='Спикер 1',
-                task='Кездесу қорытындысы бойынша хаттама мен материалдарды бекіту.',
-                deadline='Бүгін',
-                priority='Орташа'
-            )]
-        if not open_questions:
-            open_questions = ['Келесі кездесуде нақтылауды қажет ететін қосымша тармақтар.']
-        if not risks:
-            risks = ['Мерзімдердің сақталуы мен ресурстардың жеткіліктілігі.']
 
         step = max(1, len(segments) // 3) if segments else 1
         topics = [
@@ -167,12 +161,18 @@ class ProtocolStructurer:
             )
         ]
 
-        summary = (
-            'Кездесу барысында жобаның негізгі мақсаттары мен міндеттері қаралды. '
-            'Қатысушылар басым бағыттарды айқындап, орындалу мерзімдерін талқылады. '
-            'Талқылау қорытындысы бойынша жауапты тұлғаларға нақты тапсырмалар бекітілді. '
-            'Алдағы уақытта шешілуі тиіс ашық сұрақтар мен ықтимал тәуекелдер тізімі нақтыланды.'
-        )
+        summary_parts = []
+        if segments:
+            first_txt = segments[0]['text'][:120]
+            summary_parts.append(f'Кездесу барысында {len(segments)} сөйлесу фрагменті қаралды. Талқылау бағыты: «{first_txt}».')
+        if decisions:
+            summary_parts.append(f'Қабылданған шешімдер: {len(decisions)} тармақ.')
+        if action_items:
+            summary_parts.append(f'Орындауға бекітілген тапсырмалар саны: {len(action_items)}.')
+        if not summary_parts:
+            summary_parts.append('Кездесу барысында қатысушылар негізгі жұмыс мәселелерін талқылады.')
+
+        summary = ' '.join(summary_parts)
 
         return MeetingProtocol(
             title='Кездесу хаттамасы',
