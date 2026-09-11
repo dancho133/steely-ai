@@ -16,7 +16,7 @@
       "description": "Transcribe MP3, WAV, M4A, OGG completely locally using Faster-Whisper with CUDA on RTX 3050.",
       "priority": 1,
       "points": 30,
-      "passes": false,
+      "passes": true,
       "acceptanceCriteria": [
         "Transcribes MP3, WAV, M4A, OGG locally",
         "Runs with CUDA acceleration (float16/int8) on RTX 3050",
@@ -31,7 +31,7 @@
       "description": "Accurately transcribe meetings with mixed Russian, Kazakh, and English code-switching.",
       "priority": 2,
       "points": 15,
-      "passes": false,
+      "passes": true,
       "acceptanceCriteria": [
         "Recognizes Kazakh, Russian, English segments",
         "Handles code-switching without hallucinations or dropped segments"
@@ -43,7 +43,7 @@
       "description": "Separate speech turns by speaker and allow renaming to real participant names.",
       "priority": 3,
       "points": 15,
-      "passes": false,
+      "passes": true,
       "acceptanceCriteria": [
         "Separates speech turns into distinct speakers (Speaker 1, Speaker 2, etc.)",
         "Enables participant name mapping in UI"
@@ -55,7 +55,7 @@
       "description": "Extract 3-5 sentence executive summary, decisions agreed upon, agenda topics, and unresolved questions.",
       "priority": 4,
       "points": 30,
-      "passes": false,
+      "passes": true,
       "acceptanceCriteria": [
         "Executive summary within 3-5 sentences for leadership",
         "List of adopted decisions",
@@ -70,7 +70,7 @@
       "description": "Extract structured tasks with Assignee, Task description, Deadline, and Priority.",
       "priority": 5,
       "points": 30,
-      "passes": false,
+      "passes": true,
       "acceptanceCriteria": [
         "Table with Assignee, Task, Deadline, Priority",
         "Strict schema validation, no hallucinations"
@@ -82,7 +82,7 @@
       "description": "Download report as formatted PDF, CSV, JSON, and calendar (.ics).",
       "priority": 6,
       "points": 30,
-      "passes": false,
+      "passes": true,
       "acceptanceCriteria": [
         "Export styled PDF report",
         "Export Action Items to CSV",
@@ -96,7 +96,7 @@
       "description": "Ask questions about meeting content with exact citations to speaker & timestamps.",
       "priority": 7,
       "points": 15,
-      "passes": false,
+      "passes": true,
       "acceptanceCriteria": [
         "Local Q&A chat over meeting transcript",
         "Answers cite timestamp and speaker",
@@ -109,7 +109,7 @@
       "description": "Responsive dashboard with drag-and-drop audio upload, live progress, and instant results.",
       "priority": 8,
       "points": 15,
-      "passes": false,
+      "passes": true,
       "acceptanceCriteria": [
         "FastAPI + modern web UI",
         "Preloaded demo audio samples",

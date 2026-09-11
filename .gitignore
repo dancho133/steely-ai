@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+uploads/
+exports/*.pdf
+exports/*.csv
+exports/*.json
+exports/*.ics
+*.converted.wav
+.env

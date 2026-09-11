@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Meeting Intelligence — Автономды ИИ-хатшы</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <header>
+    <div class="logo-area">
+      <div style="font-size: 1.6rem;">🎙️</div>
+      <div>
+        <h1 style="font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em;">AI Meeting Intelligence</h1>
+        <p style="font-size: 0.75rem; color: var(--text-muted);">Кездесулердің автономды ИИ-хатшысы • Alem.ai Steppe Hack</p>
+      </div>
+    </div>
+    <div style="display: flex; gap: 0.75rem; align-items: center;">
+      <span class="badge-offline">
+        <span class="badge-pulse"></span>
+        100% Жергілікті (Offline / CUDA)
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column: Controls & Pipeline Tracker -->
+    <aside style="display: flex; flex-direction: column; gap: 1.5rem;">
+      <div class="panel">
+        <h2 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem;">1. Аудио жүктеу</h2>
+        
+        <div id="dropZone" class="upload-box">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">📁</div>
+          <p style="font-size: 0.85rem; font-weight: 600;">Файлды осында сүйреңіз</p>
+          <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">MP3, WAV, M4A, OGG</p>
+          <input type="file" id="audioFileInput" accept="audio/*" style="display: none;">
+        </div>
+
+        <div style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.6rem;">
+          <button id="btnDemo" class="btn btn-secondary" style="font-size: 0.82rem;">
+            ⚡ 2-минуттық Демо Аудионы іске қосу
+          </button>
+          
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
+            <label style="font-size: 0.78rem; color: var(--text-muted);">Спикерлер саны:</label>
+            <select id="numSpeakers" style="background: #1F2937; color: white; border: 1px solid var(--border-color); border-radius: 4px; padding: 0.2rem 0.5rem; font-size: 0.8rem;">
+              <option value="2" selected>2 спикер</option>
+              <option value="3">3 спикер</option>
+              <option value="4">4 спикер</option>
+            </select>
+          </div>
+
+          <button id="btnProcess" class="btn btn-primary" style="margin-top: 0.5rem;" disabled>
+            🚀 Хаттаманы өңдеу
+          </button>
+        </div>
+
+        <div id="audioPreviewArea" style="margin-top: 1rem; display: none;">
+          <audio id="audioPlayer" controls style="width: 100%; height: 36px;"></audio>
+        </div>
+
+        <!-- Pipeline Progress -->
+        <div class="pipeline-tracker">
+          <div id="step1" class="pipeline-step">
+            <div class="step-icon">1</div>
+            <span>Аудио жүктелді</span>
+          </div>
+          <div id="step2" class="pipeline-step">
+            <div class="step-icon">2</div>
+            <span>Транскрибация (Faster-Whisper CUDA)</span>
+          </div>
+          <div id="step3" class="pipeline-step">
+            <div class="step-icon">3</div>
+            <span>Спикерлерді диаризациялау</span>
+          </div>
+          <div id="step4" class="pipeline-step">
+            <div class="step-icon">4</div>
+            <span>Құрылымдалған хаттама мен тапсырмалар</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export Panel -->
+      <div id="exportPanel" class="panel" style="display: none;">
+        <h2 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 0.75rem;">Нәтижелерді экспорттау</h2>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+          <a id="expPdf" href="/api/export/pdf" class="btn btn-export">📄 Есеп (PDF)</a>
+          <a id="expCsv" href="/api/export/csv" class="btn btn-export">📊 Тапсырмалар (CSV)</a>
+          <a id="expJson" href="/api/export/json" class="btn btn-export">⚙️ JSON деректер</a>
+          <a id="expIcs" href="/api/export/ics" class="btn btn-export">📅 Күнтізбе (.ics)</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: Protocol, Tasks, Transcript, RAG Chat -->
+    <section class="panel" style="display: flex; flex-direction: column;">
+      <!-- Benchmark Performance Meta -->
+      <div id="metaStats" class="meta-stats" style="display: none;">
+        <div class="stat-card">
+          <div id="statDuration" class="stat-value">0с</div>
+          <div class="stat-label">Аудио ұзақтығы</div>
+        </div>
+        <div class="stat-card">
+          <div id="statProcTime" class="stat-value">0с</div>
+          <div class="stat-label">Өңдеу уақыты</div>
+        </div>
+        <div class="stat-card">
+          <div id="statSpeedup" class="stat-value">0x</div>
+          <div class="stat-label">Жылдамдық (Realtime)</div>
+        </div>
+      </div>
+
+      <!-- Tab Buttons -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-protocol">📋 Хаттама (Protocol)</button>
+        <button class="tab-btn" data-tab="tab-tasks">✅ Тапсырмалар (Action Items)</button>
+        <button class="tab-btn" data-tab="tab-transcript">💬 Транскрипт пен Спикерлер</button>
+        <button class="tab-btn" data-tab="tab-chat">🤖 RAG-чат</button>
+      </div>
+
+      <!-- Tab 1: Protocol -->
+      <div id="tab-protocol" class="tab-content" style="display: block;">
+        <div id="protocolPlaceholder" style="text-align: center; color: var(--text-muted); padding: 4rem 1rem;">
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📝</div>
+          <p>Аудио жүктеп, «Хаттаманы өңдеу» немесе «2-минуттық Демо» батырмасын басыңыз.</p>
+        </div>
+
+        <div id="protocolBody" style="display: none; flex-direction: column; gap: 1.25rem;">
+          <div style="background: rgba(31, 41, 55, 0.4); border-left: 4px solid var(--accent-primary); border-radius: 6px; padding: 1rem 1.25rem;">
+            <h3 style="font-size: 0.85rem; text-transform: uppercase; color: var(--accent-primary); letter-spacing: 0.05em; font-weight: 700; margin-bottom: 0.4rem;">
+              1. Басшыға арналған түйіндеме (Executive Summary)
+            </h3>
+            <p id="pExecSummary" style="font-size: 0.95rem; line-height: 1.6;"></p>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div style="background: rgba(31, 41, 55, 0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
+              <h3 style="font-size: 0.85rem; font-weight: 700; color: #60A5FA; margin-bottom: 0.5rem;">2. Қабылданған шешімдер</h3>
+              <ul id="pDecisions" style="padding-left: 1.25rem; font-size: 0.88rem; display: flex; flex-direction: column; gap: 0.4rem;"></ul>
+            </div>
+
+            <div style="background: rgba(31, 41, 55, 0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
+              <h3 style="font-size: 0.85rem; font-weight: 700; color: #F59E0B; margin-bottom: 0.5rem;">3. Ашық сұрақтар мен кедергілер</h3>
+              <ul id="pOpenQuestions" style="padding-left: 1.25rem; font-size: 0.88rem; display: flex; flex-direction: column; gap: 0.4rem;"></ul>
+            </div>
+          </div>
+
+          <div style="background: rgba(31, 41, 55, 0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
+            <h3 style="font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">4. Тақырыптар мен тезистер</h3>
+            <div id="pTopics" style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.88rem;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Action Items Table -->
+      <div id="tab-tasks" class="tab-content" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h3 style="font-size: 1rem; font-weight: 600;">Бекітілген тапсырмалар</h3>
+          <span id="taskCountBadge" style="font-size: 0.75rem; background: #374151; padding: 0.2rem 0.6rem; border-radius: 9999px;">0 тапсырма</span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 40px;">№</th>
+                <th style="width: 140px;">Жауапты адам</th>
+                <th>Тапсырманың мәні</th>
+                <th style="width: 120px;">Мерзімі</th>
+                <th style="width: 100px;">Басымдық</th>
+              </tr>
+            </thead>
+            <tbody id="tasksTableBody">
+              <tr>
+                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">Деректер жоқ</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: Transcript & Diarization -->
+      <div id="tab-transcript" class="tab-content" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <p style="font-size: 0.8rem; color: var(--text-muted);">Спикер есімін өзгерту үшін оның үстіне басыңыз.</p>
+        </div>
+        <div id="transcriptContainer" class="transcript-container">
+          <p style="color: var(--text-muted); text-align: center; padding: 2rem;">Транскрипт әлі дайын емес</p>
+        </div>
+      </div>
+
+      <!-- Tab 4: Interactive RAG Chat -->
+      <div id="tab-chat" class="tab-content" style="display: none;">
+        <div class="chat-box">
+          <div id="chatMessages" class="chat-messages">
+            <div class="chat-msg assistant">
+              Сәлеметсіз бе! Мен осы кездесу бойынша барлық сұрақтарға таймкодтарымен жауап беруге дайынмын. Мысалы, <i>«Бюджет туралы не айтылды?»</i> немесе <i>«Дедлайндар қандай?»</i> деп сұрап көріңіз.
+            </div>
+          </div>
+          <div class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="Кездесу бойынша сұрақ қойыңыз...">
+            <button id="btnChatSend" class="btn btn-primary" style="width: auto; padding: 0.65rem 1.25rem;">Сұрау</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
