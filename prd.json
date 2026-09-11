@@ -131,6 +131,21 @@
         "Clear warning banner displayed in UI: 'Аудиожазбада анық сөз/сөйлеу анықталмады. Дыбыс тым тыныш немесе сөз жоқ.'",
         "Automated unit tests in tests/test_silence_detection.py pass"
       ]
+    },
+    {
+      "id": "US-010",
+      "title": "Executive UI/UX Overhaul, Unicode PDF Font Fix, Smart Conversational RAG & Auto-Diarization Single Speaker Defense",
+      "description": "Fix ReportLab Cyrillic/Kazakh font squares via TrueType Arial Unicode registration, make RAG chat answer conversational queries like 'что она говорит', auto-detect single vs multi-speaker diarization, and modernize interface into STEELY AI executive dashboard.",
+      "priority": 10,
+      "points": 35,
+      "passes": true,
+      "acceptanceCriteria": [
+        "PDF exporter registers TrueType Unicode fonts (Arial/Arial-Bold), eliminating Cyrillic/Kazakh square boxes '■■■■■■■■■■■'",
+        "RAG chat detects conversational/global queries like 'что она говорит', 'о чем речь', 'перескажи', answering using full transcript context in the query language",
+        "Diarizer automatically detects single-speaker vs multi-speaker audio using silhouette scoring and acoustic distances, preventing artificial speaker splitting, with auto-detect UI option",
+        "Modern executive dark glassmorphism dashboard with STEELY AI branding, project switcher, suggestion chips, and responsive telemetry bar",
+        "All automated unit tests in tests/ pass with 100% offline isolation"
+      ]
     }
   ]
 }

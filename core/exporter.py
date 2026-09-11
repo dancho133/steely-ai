@@ -1,13 +1,62 @@
 import csv
 import json
+import os
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Tuple
 from datetime import datetime, timezone
-from reportlab.lib.pagesizes import letter, A4
+from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfbase.pdfmetrics import registerFontFamily
 from core.structurer import MeetingProtocol
+
+_fonts_registered = False
+_active_font = 'Helvetica'
+_active_font_bold = 'Helvetica-Bold'
+
+def register_unicode_fonts() -> Tuple[str, str]:
+    """Registers TrueType Unicode fonts (Arial / Segoe UI / Calibri / DejaVu) to support Cyrillic & Kazakh alphabet (Ә, І, Ң, Ғ, Ү, Ұ, Қ, Ө, һ)."""
+    global _fonts_registered, _active_font, _active_font_bold
+    if _fonts_registered and _active_font != 'Helvetica':
+        return _active_font, _active_font_bold
+
+    windir = os.environ.get('WINDIR', 'C:\\Windows')
+    font_candidates = [
+        ('Arial', os.path.join(windir, 'Fonts', 'arial.ttf'), os.path.join(windir, 'Fonts', 'arialbd.ttf')),
+        ('SegoeUI', os.path.join(windir, 'Fonts', 'segoeui.ttf'), os.path.join(windir, 'Fonts', 'segoeuib.ttf')),
+        ('Calibri', os.path.join(windir, 'Fonts', 'calibri.ttf'), os.path.join(windir, 'Fonts', 'calibrib.ttf')),
+        ('Times', os.path.join(windir, 'Fonts', 'times.ttf'), os.path.join(windir, 'Fonts', 'timesbd.ttf')),
+        ('DejaVuSans', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
+    ]
+
+    for name, reg_p, bold_p in font_candidates:
+        if os.path.exists(reg_p):
+            try:
+                reg_name = f'{name}-Unicode'
+                bold_name = f'{name}-Unicode-Bold'
+                if reg_name not in pdfmetrics.getRegisteredFontNames():
+                    pdfmetrics.registerFont(TTFont(reg_name, reg_p))
+                if os.path.exists(bold_p) and bold_name not in pdfmetrics.getRegisteredFontNames():
+                    pdfmetrics.registerFont(TTFont(bold_name, bold_p))
+                elif bold_name not in pdfmetrics.getRegisteredFontNames():
+                    bold_name = reg_name
+                try:
+                    registerFontFamily(reg_name, normal=reg_name, bold=bold_name, italic=reg_name, boldItalic=bold_name)
+                except Exception:
+                    pass
+                _active_font = reg_name
+                _active_font_bold = bold_name
+                _fonts_registered = True
+                return _active_font, _active_font_bold
+            except Exception:
+                continue
+
+    _fonts_registered = True
+    return _active_font, _active_font_bold
+
 
 class MeetingExporter:
     def __init__(self, exports_dir: Path):
@@ -77,47 +126,91 @@ class MeetingExporter:
             topMargin=36,
             bottomMargin=36
         )
+        
+        font_reg, font_bold = register_unicode_fonts()
         styles = getSampleStyleSheet()
+
+        brand_style = ParagraphStyle(
+            'BrandHeader',
+            parent=styles['Normal'],
+            fontName=font_bold,
+            fontSize=8,
+            leading=10,
+            textColor=colors.HexColor('#0F766E'),
+            spaceAfter=2
+        )
 
         title_style = ParagraphStyle(
             'ReportTitle',
             parent=styles['Heading1'],
-            fontName='Helvetica-Bold',
-            fontSize=22,
-            leading=26,
-            textColor=colors.HexColor('#1E293B'),
-            spaceAfter=8
-        )
-        section_style = ParagraphStyle(
-            'SectionHeader',
-            parent=styles['Heading2'],
-            fontName='Helvetica-Bold',
-            fontSize=13,
-            leading=16,
-            textColor=colors.HexColor('#0F766E'),
-            spaceBefore=12,
-            spaceAfter=6
-        )
-        body_style = ParagraphStyle(
-            'BodyDark',
-            parent=styles['Normal'],
-            fontName='Helvetica',
-            fontSize=10,
-            leading=14,
-            textColor=colors.HexColor('#334155'),
+            fontName=font_bold,
+            fontSize=20,
+            leading=24,
+            textColor=colors.HexColor('#0F172A'),
             spaceAfter=6
         )
 
+        meta_style = ParagraphStyle(
+            'MetaSub',
+            parent=styles['Normal'],
+            fontName=font_reg,
+            fontSize=9,
+            leading=13,
+            textColor=colors.HexColor('#475569'),
+            spaceAfter=4
+        )
+
+        section_style = ParagraphStyle(
+            'SectionHeader',
+            parent=styles['Heading2'],
+            fontName=font_bold,
+            fontSize=12,
+            leading=16,
+            textColor=colors.HexColor('#0F766E'),
+            spaceBefore=10,
+            spaceAfter=4
+        )
+
+        body_style = ParagraphStyle(
+            'BodyDark',
+            parent=styles['Normal'],
+            fontName=font_reg,
+            fontSize=9.5,
+            leading=14,
+            textColor=colors.HexColor('#1E293B'),
+            spaceAfter=4
+        )
+
+        table_header_style = ParagraphStyle(
+            'TableHdr',
+            parent=styles['Normal'],
+            fontName=font_bold,
+            fontSize=9,
+            leading=12,
+            textColor=colors.whitesmoke
+        )
+
+        table_cell_style = ParagraphStyle(
+            'TableCell',
+            parent=styles['Normal'],
+            fontName=font_reg,
+            fontSize=8.5,
+            leading=12,
+            textColor=colors.HexColor('#1E293B')
+        )
+
         elements = []
+        elements.append(Paragraph('STEELY AI • AUTONOMOUS MEETING INTELLIGENCE • 100% OFFLINE / CUDA', brand_style))
         elements.append(Paragraph(protocol.title, title_style))
+        
         cur_date = datetime.now().strftime('%Y-%m-%d %H:%M')
-        elements.append(Paragraph(f'<b>Күні:</b> {cur_date} | <i>100% Offline AI Meeting Intelligence</i>', body_style))
-        elements.append(HRFlowable(width='100%', thickness=1.5, color=colors.HexColor('#0F766E'), spaceBefore=6, spaceAfter=12))
+        elements.append(Paragraph(f'<b>Күні / Дата:</b> {cur_date} &nbsp;|&nbsp; <b>Мәртебесі:</b> Бекітілді (Approved)', meta_style))
+        elements.append(HRFlowable(width='100%', thickness=1.5, color=colors.HexColor('#0F766E'), spaceBefore=4, spaceAfter=10))
 
         # Executive Summary
         elements.append(Paragraph('1. Түйіндеме (Executive Summary)', section_style))
         elements.append(Paragraph(protocol.executive_summary, body_style))
-        elements.append(Spacer(1, 8))
+        elements.append(Spacer(1, 6))
 
         # Decisions
         elements.append(Paragraph('2. Қабылданған шешімдер (Decisions Made)', section_style))
@@ -126,7 +219,7 @@ class MeetingExporter:
                 elements.append(Paragraph(f'• {d}', body_style))
         else:
             elements.append(Paragraph('<i>Шешімдер анықталмады / сөйлеу тіркелмеді.</i>', body_style))
-        elements.append(Spacer(1, 8))
+        elements.append(Spacer(1, 6))
 
         # Agenda / Topics
         elements.append(Paragraph('3. Тақырыптар мен тезистер (Topics & Theses)', section_style))
@@ -135,37 +228,53 @@ class MeetingExporter:
                 elements.append(Paragraph(f'<b>{t.topic}:</b> {t.thesis}', body_style))
         else:
             elements.append(Paragraph('<i>Тақырыптар анықталмады.</i>', body_style))
-        elements.append(Spacer(1, 8))
+        elements.append(Spacer(1, 6))
 
         # Action Items Table
         elements.append(Paragraph('4. Тапсырмалар кестесі (Action Items)', section_style))
-        table_data = [['№', 'Жауапты адам', 'Тапсырма', 'Мерзімі', 'Басымдық']]
-        for i, item in enumerate(protocol.action_items, 1):
-            table_data.append([
-                str(i),
-                Paragraph(item.assignee, body_style),
-                Paragraph(item.task, body_style),
-                Paragraph(item.deadline, body_style),
-                Paragraph(item.priority, body_style)
-            ])
-        if len(table_data) == 1:
-            table_data.append(['-', '-', Paragraph('Тапсырмалар анықталмады / сөйлеу жоқ', body_style), '-', '-'])
+        table_data = [[
+            Paragraph('№', table_header_style),
+            Paragraph('Жауапты адам', table_header_style),
+            Paragraph('Тапсырма', table_header_style),
+            Paragraph('Мерзімі', table_header_style),
+            Paragraph('Басымдық', table_header_style)
+        ]]
 
-        table = Table(table_data, colWidths=[25, 90, 230, 95, 80])
+        for i, item in enumerate(protocol.action_items, 1):
+            p_color = '#EF4444' if item.priority == 'Жоғары' else ('#F59E0B' if item.priority == 'Орташа' else '#10B981')
+            priority_p = Paragraph(f'<font color="{p_color}"><b>{item.priority}</b></font>', table_cell_style)
+            table_data.append([
+                Paragraph(str(i), table_cell_style),
+                Paragraph(item.assignee, table_cell_style),
+                Paragraph(item.task, table_cell_style),
+                Paragraph(item.deadline, table_cell_style),
+                priority_p
+            ])
+
+        if len(table_data) == 1:
+            table_data.append([
+                Paragraph('-', table_cell_style),
+                Paragraph('-', table_cell_style),
+                Paragraph('Тапсырмалар анықталмады / сөйлеу жоқ', table_cell_style),
+                Paragraph('-', table_cell_style),
+                Paragraph('-', table_cell_style)
+            ])
+
+        table = Table(table_data, colWidths=[24, 88, 238, 92, 80])
         table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F766E')),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
             ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, 0), 9),
-            ('BOTTOMPADDING', (0, 0), (-1, 0), 6),
-            ('TOPPADDING', (0, 0), (-1, 0), 6),
+            ('FONTNAME', (0, 0), (-1, -1), font_reg),
+            ('FONTNAME', (0, 0), (-1, 0), font_bold),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.HexColor('#F8FAFC'), colors.HexColor('#FFFFFF')]),
             ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ]))
         elements.append(table)
-        elements.append(Spacer(1, 10))
+        elements.append(Spacer(1, 8))
 
         if protocol.open_questions:
             elements.append(Paragraph('5. Ашық сұрақтар (Open Questions)', section_style))

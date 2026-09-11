@@ -24,6 +24,14 @@ def test_all_exports(tmp_path):
     assert os.path.exists(pdf_path)
     assert os.path.getsize(pdf_path) > 1000
 
+    import pypdf
+    reader = pypdf.PdfReader(pdf_path)
+    extracted = reader.pages[0].extract_text()
+    assert 'Тест кездесуі' in extracted
+    assert 'Жауапты адам' in extracted
+    assert 'Данияр' in extracted
+    assert '■' not in extracted  # Ensure no square font fallback artifacts
+
     # Test CSV
     csv_path = exporter.export_csv(protocol, 'test_run')
     assert os.path.exists(csv_path)

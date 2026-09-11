@@ -1,5 +1,6 @@
 let selectedFile = null;
 let currentSegments = [];
+let currentProtocol = null;
 
 // DOM Elements
 const dropZone = document.getElementById('dropZone');
@@ -7,18 +8,26 @@ const audioFileInput = document.getElementById('audioFileInput');
 const btnDemo = document.getElementById('btnDemo');
 const btnDemoInterview = document.getElementById('btnDemoInterview');
 const btnProcess = document.getElementById('btnProcess');
+const btnProcessIcon = document.getElementById('btnProcessIcon');
+const btnProcessText = document.getElementById('btnProcessText');
 const numSpeakersSelect = document.getElementById('numSpeakers');
 const audioPreviewArea = document.getElementById('audioPreviewArea');
 const audioPlayer = document.getElementById('audioPlayer');
+const currentAudioName = document.getElementById('currentAudioName');
 const exportPanel = document.getElementById('exportPanel');
+const projectSelect = document.getElementById('projectSelect');
 
-// Meta Stats
+// Telemetry
 const metaStats = document.getElementById('metaStats');
 const statDuration = document.getElementById('statDuration');
 const statProcTime = document.getElementById('statProcTime');
 const statSpeedup = document.getElementById('statSpeedup');
+const statLang = document.getElementById('statLang');
+const cudaChipText = document.getElementById('cudaChipText');
+const silenceAlertBanner = document.getElementById('silenceAlertBanner');
+const silenceAlertText = document.getElementById('silenceAlertText');
 
-// Steps
+// Pipeline Steps
 const step1 = document.getElementById('step1');
 const step2 = document.getElementById('step2');
 const step3 = document.getElementById('step3');
@@ -27,11 +36,13 @@ const step4 = document.getElementById('step4');
 // Tabs
 const tabBtns = document.querySelectorAll('.tab-btn');
 const tabContents = document.querySelectorAll('.tab-content');
+const tabTaskCountPill = document.getElementById('tabTaskCountPill');
 
 // Protocol Elements
 const protocolPlaceholder = document.getElementById('protocolPlaceholder');
 const protocolBody = document.getElementById('protocolBody');
 const pExecSummary = document.getElementById('pExecSummary');
+const btnCopySummary = document.getElementById('btnCopySummary');
 const pDecisions = document.getElementById('pDecisions');
 const pOpenQuestions = document.getElementById('pOpenQuestions');
 const pTopics = document.getElementById('pTopics');
@@ -44,18 +55,40 @@ const chatMessages = document.getElementById('chatMessages');
 const chatInput = document.getElementById('chatInput');
 const btnChatSend = document.getElementById('btnChatSend');
 
-// Tab switching
+// 1. Initial Status Check
+async function checkSystemStatus() {
+  try {
+    const res = await fetch('/api/status');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.cuda_available && cudaChipText) {
+        cudaChipText.textContent = `CUDA (Active • ${data.compute_type || 'int8_float16'})`;
+      }
+    }
+  } catch (e) {
+    console.warn('Status check failed:', e);
+  }
+}
+checkSystemStatus();
+
+// 2. Tab Navigation
 tabBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     tabBtns.forEach(b => b.classList.remove('active'));
-    tabContents.forEach(c => (c.style.display = 'none'));
+    tabContents.forEach(c => {
+      c.style.display = 'none';
+      c.classList.remove('active-tab');
+    });
     btn.classList.add('active');
     const target = document.getElementById(btn.dataset.tab);
-    if (target) target.style.display = 'block';
+    if (target) {
+      target.style.display = 'block';
+      target.classList.add('active-tab');
+    }
   });
 });
 
-// File upload
+// 3. File Upload & Drag-and-Drop
 dropZone.addEventListener('click', () => audioFileInput.click());
 dropZone.addEventListener('dragover', e => {
   e.preventDefault();
@@ -78,31 +111,33 @@ audioFileInput.addEventListener('change', e => {
 function handleFile(file) {
   selectedFile = file;
   audioPlayer.src = URL.createObjectURL(file);
+  currentAudioName.textContent = file.name;
   audioPreviewArea.style.display = 'block';
   btnProcess.disabled = false;
-  btnProcess.textContent = '🚀 Хаттаманы өңдеу (' + file.name + ')';
+  btnProcessText.textContent = 'Хаттаманы өңдеу (' + file.name + ')';
   setStep(step1, 'done');
 }
 
-// Demo Audio 1: Sprint Review
+// 4. Quick Demo Handlers
 btnDemo.addEventListener('click', () => {
   selectedFile = null;
   audioPlayer.src = '/static/demo_meeting_2min.mp3';
+  currentAudioName.textContent = 'demo_meeting_2min.mp3 (Спринт-жиналыс)';
   audioPreviewArea.style.display = 'block';
   btnProcess.disabled = false;
-  btnProcess.textContent = '🚀 Спринт-кездесуді өңдеу (2 мин)';
+  btnProcessText.textContent = 'Спринт-жиналысты өңдеу (2 мин)';
   setStep(step1, 'done');
   processAudio('demo_meeting_2min.mp3');
 });
 
-// Demo Audio 2: Real IT Podcast with 2 distinct speakers
 if (btnDemoInterview) {
   btnDemoInterview.addEventListener('click', () => {
     selectedFile = null;
     audioPlayer.src = '/static/real_interview_speakers.mp3';
+    currentAudioName.textContent = 'real_interview_speakers.mp3 (IT-подкаст / Монолог)';
     audioPreviewArea.style.display = 'block';
     btnProcess.disabled = false;
-    btnProcess.textContent = '🚀 IT-подкаст диалогын өңдеу (2 спикер)';
+    btnProcessText.textContent = 'Сұхбат/монологты өңдеу (1.5 мин)';
     setStep(step1, 'done');
     processAudio('real_interview_speakers.mp3');
   });
@@ -112,34 +147,64 @@ btnProcess.addEventListener('click', () => {
   processAudio(false);
 });
 
+// Project Selector notification
+if (projectSelect) {
+  projectSelect.addEventListener('change', () => {
+    console.log('[Project Switch] Active workspace:', projectSelect.value);
+  });
+}
+
+// Copy Summary Button
+if (btnCopySummary) {
+  btnCopySummary.addEventListener('click', () => {
+    if (pExecSummary.textContent) {
+      navigator.clipboard.writeText(pExecSummary.textContent);
+      const originalText = btnCopySummary.textContent;
+      btnCopySummary.textContent = '✅ Көшірілді!';
+      setTimeout(() => { btnCopySummary.textContent = originalText; }, 2000);
+    }
+  });
+}
+
 function setStep(stepEl, state) {
   stepEl.classList.remove('active', 'done');
   if (state) stepEl.classList.add(state);
 }
 
+// 5. Processing Pipeline
 async function processAudio(sampleName = false) {
   btnProcess.disabled = true;
   btnDemo.disabled = true;
   if (btnDemoInterview) btnDemoInterview.disabled = true;
+
+  btnProcessIcon.textContent = '⏳';
+  btnProcessText.textContent = 'Талдау жүріп жатыр...';
 
   setStep(step1, 'done');
   setStep(step2, 'active');
   setStep(step3, '');
   setStep(step4, '');
 
+  if (silenceAlertBanner) silenceAlertBanner.style.display = 'none';
+
   const formData = new FormData();
   if (typeof sampleName === 'string') {
     formData.append('use_sample', sampleName);
-  } else if (sampleName === true) {
-    formData.append('use_sample', 'demo_meeting_2min.mp3');
   } else if (selectedFile) {
     formData.append('file', selectedFile);
   } else {
     formData.append('use_sample', 'demo_meeting_2min.mp3');
   }
-  formData.append('num_speakers', numSpeakersSelect.value);
+
+  // Pass speaker setting (0 = auto-detect)
+  const spkVal = numSpeakersSelect ? parseInt(numSpeakersSelect.value, 10) : 0;
+  formData.append('num_speakers', isNaN(spkVal) ? 0 : spkVal);
 
   try {
+    // Visual step progression
+    setTimeout(() => { if (btnProcess.disabled) { setStep(step2, 'done'); setStep(step3, 'active'); } }, 5000);
+    setTimeout(() => { if (btnProcess.disabled) { setStep(step3, 'done'); setStep(step4, 'active'); } }, 12000);
+
     const res = await fetch('/api/transcribe', {
       method: 'POST',
       body: formData
@@ -147,8 +212,9 @@ async function processAudio(sampleName = false) {
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.detail || 'HTTP error ' + res.status);
+      throw new Error(errData.detail || 'HTTP қате: ' + res.status);
     }
+
     const data = await res.json();
 
     setStep(step2, 'done');
@@ -156,97 +222,92 @@ async function processAudio(sampleName = false) {
     setStep(step4, 'done');
 
     renderResults(data);
+
   } catch (err) {
-    alert('Қате орын алды: ' + err.message);
+    alert('Өңдеу кезінде қате орын алды: ' + err.message);
     setStep(step2, '');
+    setStep(step3, '');
+    setStep(step4, '');
   } finally {
     btnProcess.disabled = false;
     btnDemo.disabled = false;
     if (btnDemoInterview) btnDemoInterview.disabled = false;
+    btnProcessIcon.textContent = '🚀';
+    btnProcessText.textContent = 'Хаттаманы қайта өңдеу';
   }
 }
 
+// 6. Render Results
 function renderResults(data) {
-  exportPanel.style.display = 'block';
-  metaStats.style.display = 'grid';
-
-  // Stats
-  statDuration.textContent = (data.meta ? data.meta.duration : 0) + 'с';
-  statProcTime.textContent = (data.meta ? data.meta.processing_time : 0) + 'с';
-  statSpeedup.textContent = (data.meta ? data.meta.speedup_ratio : 1) + 'x';
-
-  const silenceAlert = document.getElementById('silenceAlertBanner');
-  const silenceAlertText = document.getElementById('silenceAlertText');
-  const isSilent = (data.has_speech === false) || (!data.transcript && (!data.segments || data.segments.length === 0));
-
-  if (isSilent) {
-    if (silenceAlert) {
-      silenceAlert.style.display = 'flex';
-      if (silenceAlertText && data.warning) {
-        silenceAlertText.textContent = data.warning;
-      }
-    }
-    // Protocol placeholder shows informative warning state
-    protocolPlaceholder.style.display = 'block';
-    protocolPlaceholder.innerHTML = `
-      <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🔇</div>
-      <h3 style="font-size: 1.05rem; font-weight: 700; color: #FBBF24; margin-bottom: 0.4rem;">Аудиожазбада сөйлеу анықталмады</h3>
-      <p style="font-size: 0.9rem; color: #D1D5DB; max-width: 500px; margin: 0 auto; line-height: 1.5;">
-        ${escapeHtml(data.warning || 'Аудиожазбада анық сөз/сөйлеу анықталмады. Дыбыс тым тыныш немесе сөз жоқ.')}
-      </p>
-      <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.75rem;">
-        Жүйе жалған хаттама немесе ойдан шығарылған тапсырмаларды қалыптастырмайды. Анық сөзі бар жазбаны жүктеп көріңіз.
-      </p>
-    `;
-    protocolBody.style.display = 'none';
-
-    renderTasks([]);
-    currentSegments = [];
-    renderTranscript([]);
-    return;
+  // Telemetry Bar
+  if (data.meta) {
+    metaStats.style.display = 'flex';
+    statDuration.textContent = Math.round(data.meta.duration) + 'с';
+    statProcTime.textContent = data.meta.processing_time.toFixed(1) + 'с';
+    statSpeedup.textContent = data.meta.speedup_ratio.toFixed(1) + 'x';
+    if (statLang) statLang.textContent = (data.meta.language || 'kk').toUpperCase();
   }
 
-  // Normal speech detected
-  if (silenceAlert) {
-    silenceAlert.style.display = 'none';
+  // Export panel
+  exportPanel.style.display = 'flex';
+
+  // Silence alert
+  if (!data.has_speech && data.warning) {
+    if (silenceAlertBanner) {
+      silenceAlertBanner.style.display = 'flex';
+      silenceAlertText.textContent = data.warning;
+    }
+  } else {
+    if (silenceAlertBanner) silenceAlertBanner.style.display = 'none';
   }
 
   // Protocol
+  currentProtocol = data.protocol;
   protocolPlaceholder.style.display = 'none';
   protocolBody.style.display = 'flex';
-  pExecSummary.textContent = data.protocol.executive_summary;
+
+  pExecSummary.textContent = data.protocol.executive_summary || 'Түйіндеме анықталмады.';
 
   // Decisions
   pDecisions.innerHTML = '';
-  if (!data.protocol.decisions || data.protocol.decisions.length === 0) {
-    pDecisions.innerHTML = '<li style="color: var(--text-muted); list-style: none;">Шешімдер тіркелмеді</li>';
-  } else {
+  if (data.protocol.decisions && data.protocol.decisions.length > 0) {
     data.protocol.decisions.forEach(d => {
       const li = document.createElement('li');
       li.textContent = d;
       pDecisions.appendChild(li);
     });
+  } else {
+    pDecisions.innerHTML = '<li style="color: var(--text-dim); list-style: none;">Шешімдер тіркелмеді.</li>';
   }
 
   // Open questions
   pOpenQuestions.innerHTML = '';
-  if (!data.protocol.open_questions || data.protocol.open_questions.length === 0) {
-    pOpenQuestions.innerHTML = '<li style="color: var(--text-muted); list-style: none;">Ашық сұрақтар анықталмады</li>';
-  } else {
-    data.protocol.open_questions.forEach(q => {
+  const questions = data.protocol.open_questions || [];
+  const risks = data.protocol.risks_and_blockers || [];
+  const combined = [...questions, ...risks];
+
+  if (combined.length > 0) {
+    combined.forEach(q => {
       const li = document.createElement('li');
       li.textContent = q;
       pOpenQuestions.appendChild(li);
     });
+  } else {
+    pOpenQuestions.innerHTML = '<li style="color: var(--text-dim); list-style: none;">Ашық сұрақтар анықталмады.</li>';
   }
 
   // Topics
   pTopics.innerHTML = '';
-  (data.protocol.topics || []).forEach(t => {
-    const div = document.createElement('div');
-    div.innerHTML = '<strong>' + escapeHtml(t.topic) + ':</strong> ' + escapeHtml(t.thesis);
-    pTopics.appendChild(div);
-  });
+  if (data.protocol.topics && data.protocol.topics.length > 0) {
+    data.protocol.topics.forEach(t => {
+      const div = document.createElement('div');
+      div.className = 'topic-item';
+      div.innerHTML = '<strong>' + escapeHtml(t.topic) + ':</strong> ' + escapeHtml(t.thesis);
+      pTopics.appendChild(div);
+    });
+  } else {
+    pTopics.innerHTML = '<p style="color: var(--text-dim);">Тақырыптар анықталмады.</p>';
+  }
 
   // Action Items
   renderTasks(data.protocol.action_items || []);
@@ -258,10 +319,12 @@ function renderResults(data) {
 
 function renderTasks(tasks) {
   tasksTableBody.innerHTML = '';
-  taskCountBadge.textContent = (tasks ? tasks.length : 0) + ' тапсырма';
+  const count = tasks ? tasks.length : 0;
+  taskCountBadge.textContent = count + ' тапсырма';
+  if (tabTaskCountPill) tabTaskCountPill.textContent = count;
 
   if (!tasks || tasks.length === 0) {
-    tasksTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color: var(--text-muted);">Тапсырмалар анықталмады (сөйлеу жоқ)</td></tr>';
+    tasksTableBody.innerHTML = '<tr><td colspan="5" class="table-empty">Тапсырмалар анықталмады (сөйлеу жоқ)</td></tr>';
     return;
   }
 
@@ -284,7 +347,7 @@ function renderTasks(tasks) {
 function renderTranscript(segments) {
   transcriptContainer.innerHTML = '';
   if (!segments || segments.length === 0) {
-    transcriptContainer.innerHTML = '<p style="text-align:center; color: var(--text-muted); padding: 2rem;">Аудиожазбада анық сөз немесе сөйлеу фрагменттері анықталмады</p>';
+    transcriptContainer.innerHTML = '<p class="table-empty">Аудиожазбада анық сөз немесе сөйлеу фрагменттері анықталмады</p>';
     return;
   }
 
@@ -300,12 +363,17 @@ function renderTranscript(segments) {
     const safeSpeaker = escapeHtml(s.speaker || 'Спикер 1');
     const safeText = escapeHtml(s.text || '');
 
+    // Speaker color class
+    let spkClass = 'spk-1';
+    if (safeSpeaker.includes('2')) spkClass = 'spk-2';
+    else if (safeSpeaker.includes('3')) spkClass = 'spk-3';
+
     bubble.innerHTML = 
       '<div class="speaker-header">' +
-        '<span class="speaker-name-badge" title="Есімін өзгерту үшін басыңыз" onclick="renameSpeaker(\'' + safeSpeaker + '\')">👤 ' + safeSpeaker + '</span>' +
-        '<span>' + m1 + ':' + s1 + ' - ' + m2 + ':' + s2 + '</span>' +
+        '<span class="speaker-chip ' + spkClass + '" title="Есімін өзгерту үшін басыңыз" onclick="renameSpeaker(\'' + safeSpeaker + '\')">👤 ' + safeSpeaker + ' ✏️</span>' +
+        '<span>' + m1 + ':' + s1 + ' — ' + m2 + ':' + s2 + '</span>' +
       '</div>' +
-      '<p style="font-size: 0.9rem; line-height: 1.5; margin-top: 0.35rem;">' + safeText + '</p>';
+      '<p style="font-size: 0.88rem; line-height: 1.55; margin-top: 0.35rem; color: #E2E8F0;">' + safeText + '</p>';
     transcriptContainer.appendChild(bubble);
   });
 }
@@ -327,15 +395,20 @@ window.renameSpeaker = async function(oldName) {
       renderTasks(data.protocol.action_items);
     }
   } catch (err) {
-    alert('Қате: ' + err.message);
+    alert('Спикер атын өзгерту сәтсіз аяқталды: ' + err.message);
   }
 };
 
-// RAG Chat
+// 7. Interactive RAG Chat
 btnChatSend.addEventListener('click', sendChat);
 chatInput.addEventListener('keypress', e => {
   if (e.key === 'Enter') sendChat();
 });
+
+window.askQuickQuery = function(questionText) {
+  chatInput.value = questionText;
+  sendChat();
+};
 
 async function sendChat() {
   const q = chatInput.value.trim();
@@ -345,11 +418,11 @@ async function sendChat() {
   chatInput.value = '';
 
   if (!currentSegments || currentSegments.length === 0) {
-    appendChatMsg('assistant', 'Аудиожазбада сөйлеу анықталмағандықтан, сұрақтарға жауап беру мүмкін емес. Анық сөзі бар аудио жүктеңіз.');
+    appendChatMsg('assistant', 'Аудиожазба әлі өңделмеді немесе сөйлеу анықталмады. Алдымен аудионы өңдеп алыңыз.');
     return;
   }
 
-  const loadingMsg = appendChatMsg('assistant', 'Ойлануда...');
+  const loadingMsg = appendChatMsg('assistant', 'Транскрипт бойынша ізделуде...');
 
   try {
     const res = await fetch('/api/chat', {
@@ -363,9 +436,15 @@ async function sendChat() {
     let text = data.answer || 'Ақпарат табылмады';
     let citeHtml = '';
     if (data.sources && data.sources.length > 0) {
-      citeHtml = data.sources.map(s => 
-        '<div class="chat-citation">📌 [' + escapeHtml(s.timestamp) + '] ' + escapeHtml(s.speaker) + ': &ldquo;' + escapeHtml(s.text) + '&rdquo;</div>'
-      ).join('');
+      citeHtml = data.sources.map(s => {
+        const timeTag = s.time || s.timestamp || '00:00';
+        return (
+          '<div class="chat-citation-card">' +
+            '<div class="citation-meta">📌 [' + escapeHtml(timeTag) + '] ' + escapeHtml(s.speaker) + '</div>' +
+            '<div>&ldquo;' + escapeHtml(s.text) + '&rdquo;</div>' +
+          '</div>'
+        );
+      }).join('');
     }
     appendChatMsg('assistant', text, citeHtml);
   } catch (err) {
@@ -375,8 +454,13 @@ async function sendChat() {
 
 function appendChatMsg(role, text, extraHtml = '') {
   const div = document.createElement('div');
-  div.className = 'chat-msg ' + role;
-  div.innerHTML = '<div>' + escapeHtml(text) + '</div>' + extraHtml;
+  div.className = 'chat-bubble ' + (role === 'user' ? 'user-bubble' : 'assistant-bubble');
+  
+  const headerHtml = role === 'assistant' 
+    ? '<div class="bubble-header"><span class="bot-avatar">🤖</span><span class="bot-name">STEELY AI</span></div>'
+    : '';
+
+  div.innerHTML = headerHtml + '<div>' + escapeHtml(text).replace(/\n/g, '<br>') + '</div>' + extraHtml;
   chatMessages.appendChild(div);
   chatMessages.scrollTop = chatMessages.scrollHeight;
   return div;

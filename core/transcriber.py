@@ -12,6 +12,8 @@ from core.config import settings, register_cuda_dlls
 register_cuda_dlls()
 
 class AudioTranscriber:
+    _shared_instances: Dict[str, Any] = {}
+
     def __init__(self, model_size: Optional[str] = None, device: Optional[str] = None):
         self.model_size = model_size or settings.WHISPER_MODEL
         self.preferred_device = device or settings.PREFERRED_DEVICE
@@ -21,6 +23,14 @@ class AudioTranscriber:
         self._load_model()
         
     def _load_model(self):
+        cache_key = f"{self.model_size}_{self.preferred_device}"
+        if cache_key in AudioTranscriber._shared_instances:
+            cached = AudioTranscriber._shared_instances[cache_key]
+            self.model = cached['model']
+            self.device_used = cached['device']
+            self.compute_type_used = cached['compute_type']
+            return
+
         if self.preferred_device == 'cuda':
             try:
                 print(f'[Transcriber] Attempting to load {self.model_size} on CUDA ({settings.CUDA_COMPUTE_TYPE})...')
@@ -33,6 +43,11 @@ class AudioTranscriber:
                 )
                 self.device_used = 'cuda'
                 self.compute_type_used = settings.CUDA_COMPUTE_TYPE
+                AudioTranscriber._shared_instances[cache_key] = {
+                    'model': self.model,
+                    'device': self.device_used,
+                    'compute_type': self.compute_type_used
+                }
                 print('[Transcriber] CUDA model loaded successfully!')
                 return
             except Exception as e:
@@ -48,6 +63,11 @@ class AudioTranscriber:
         )
         self.device_used = 'cpu'
         self.compute_type_used = settings.CPU_COMPUTE_TYPE
+        AudioTranscriber._shared_instances[cache_key] = {
+            'model': self.model,
+            'device': self.device_used,
+            'compute_type': self.compute_type_used
+        }
         print('[Transcriber] CPU model loaded successfully.')
 
     @staticmethod

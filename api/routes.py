@@ -73,7 +73,7 @@ def get_status():
 async def process_audio(
     file: Optional[UploadFile] = File(None),
     use_sample: Optional[str] = Form(None),
-    num_speakers: int = Form(2)
+    num_speakers: int = Form(0)
 ):
     session_id = str(uuid.uuid4())[:8]
     
@@ -107,15 +107,19 @@ async def process_audio(
         rag_chat.index_transcript([])
         protocol = structurer.create_empty_protocol()
     else:
-        # Step 2: Diarize
+        # Step 2: Diarize with automatic speaker detection
         segments = diarizer.diarize(audio_path, transcription['segments'], num_speakers=num_speakers)
         transcription['segments'] = segments
 
-        # Step 3: Index for RAG Chat
-        rag_chat.index_transcript(segments)
-
-        # Step 4: Generate Structured Protocol
+        # Step 3: Generate Structured Protocol
         protocol = structurer.process(transcription['text'], segments)
+
+        # Step 4: Index for RAG Chat with segments, executive summary and full transcript
+        rag_chat.index_transcript(
+            segments,
+            summary=protocol.executive_summary if protocol else '',
+            full_text=transcription['text']
+        )
 
     # Save session
     current_session['id'] = session_id
@@ -155,7 +159,11 @@ def rename_speaker(req: RenameSpeakerRequest):
             s['speaker'] = new
 
     # Reindex RAG
-    rag_chat.index_transcript(current_session['transcript_data']['segments'])
+    rag_chat.index_transcript(
+        current_session['transcript_data']['segments'],
+        summary=current_session['protocol'].executive_summary if current_session['protocol'] else '',
+        full_text=current_session['transcript_data'].get('text', '')
+    )
 
     # Update action items
     for item in current_session['protocol'].action_items:

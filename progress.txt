@@ -75,3 +75,29 @@
   8. Exporter safeguards: PDF, CSV, JSON, ICS all export gracefully without errors on empty protocols.
 - Automated tests: tests/test_silence_detection.py and tests/test_structurer.py PASSED (6 passed in 27.8s).
 - Comprehensive Audit (007, comprehensive-review, teamwork-preview, boost): Full test suite (14/14 tests) verified, background server active on port 8000, zero hallucination verified on live silent upload.
+---
+
+## 2026-09-11 - US-010: Executive UI/UX, TrueType Unicode PDF Fix, Smart RAG Chat & Auto-Diarizer
+- **PDF Unicode Font Fix (core/exporter.py)**:
+  - Registered Windows TrueType fonts (`arial.ttf` and `arialbd.ttf`) via `pdfmetrics.registerFont(TTFont('Arial-Unicode', ...))` with font family linking.
+  - Replaced all Helvetica/Helvetica-Bold styles with TrueType Arial, eliminating black squares (`■■■■■■■■■■■`) for Kazakh (Ә, І, Ң, Ғ, Ү, Ұ, Қ, Ө, һ) and Russian Cyrillic alphabets.
+  - Table headers and cells now use Paragraph with Unicode font styles; verified via `pypdf` extraction assertions.
+- **Smart Conversational RAG Engine (core/rag_chat.py)**:
+  - Added conversational/global query detection ("что она говорит", "о чем речь", "перескажи", "не туралы", "what is she saying").
+  - Seamlessly gathers whole-transcript context + protocol executive summary when specific TF-IDF keywords are absent.
+  - Dual-mode responding: Queries local Ollama endpoint (`/chat/completions` or `/api/chat`) if available; falls back to an intelligent, deterministic structured summarizer in the language of the user's query.
+  - Fixed timestamp rendering bug in UI (`s.time || s.timestamp`).
+- **Single-Speaker Diarizer & Auto-Detection (core/diarizer.py)**:
+  - Upgraded feature extraction with zero-centered spectral shape normalization to capture vocal tract formants without DC loudness bias.
+  - Integrated silhouette score analysis and pairwise Euclidean distance gating: automatically detects if audio contains 1 speaker (monologue/solo speech) or multiple speakers.
+  - Prevents artificial splitting of single-person audio into two artificial speakers.
+  - Added UI dropdown option: `⚡ Автоматты анықтау (Auto-detect: 1-4 спикер)` alongside 1, 2, 3, 4+ speakers.
+- **Transcriber Optimization (core/transcriber.py)**:
+  - Implemented singleton model caching (`_shared_instances`) to prevent reloading WhisperModel into VRAM on repeated requests/tests.
+- **World-Class Executive UI & Branding (static/index.html, static/style.css, static/app.js)**:
+  - Rebranded application as **STEELY AI** (Executive Meeting Intelligence).
+  - Modern dark obsidian glassmorphism styling, project switcher bar, quick query suggestion pills, real-time telemetry indicators.
+  - Generated and saved Midjourney/Flux design prompt in `DESIGN_PROMPT.md` and generated UI mockup artifact.
+- **Verification**:
+  - `pytest -v tests/test_exporter.py tests/test_diarizer.py tests/test_rag.py tests/test_silence_detection.py tests/test_structurer.py tests/test_offline_isolation.py tests/test_api.py` PASSED (17/17 passed).
+  - Full E2E gate `pytest tests/test_e2e_flow.py` PASSED (100% success across all 8 flows).

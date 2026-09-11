@@ -3,217 +3,397 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Meeting Intelligence — Автономды ИИ-хатшы</title>
+  <title>STEELY AI — Autonomous Meeting Intelligence & Executive Secretary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 
+  <!-- Top Navigation / Executive Bar -->
   <header>
     <div class="logo-area">
-      <div style="font-size: 1.6rem;">🎙️</div>
+      <div class="brand-symbol">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="24" height="24" rx="6" fill="url(#gradLogo)"/>
+          <path d="M12 5V19M6 9V15M18 9V15M9 7V17M15 7V17" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="gradLogo" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#0EA5E9"/>
+              <stop offset="1" stop-color="#10B981"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
       <div>
-        <h1 style="font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em;">AI Meeting Intelligence</h1>
-        <p style="font-size: 0.75rem; color: var(--text-muted);">Кездесулердің автономды ИИ-хатшысы • Alem.ai Steppe Hack</p>
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <h1 class="brand-title">STEELY AI</h1>
+          <span class="brand-tag">EXECUTIVE</span>
+        </div>
+        <p class="brand-subtitle">AI Meeting Intelligence • Кездесулердің дербес ИИ-хатшысы • Alem.ai Steppe Hack</p>
       </div>
     </div>
-    <div style="display: flex; gap: 0.75rem; align-items: center;">
-      <span class="badge-offline">
-        <span class="badge-pulse"></span>
-        100% Жергілікті (Offline / CUDA)
-      </span>
+
+    <!-- Project Switcher & Workspace -->
+    <div class="project-selector-wrapper">
+      <label class="project-selector-label">ЖОБА / PROJECT:</label>
+      <select id="projectSelect" class="project-select">
+        <option value="sprint" selected>📁 Steppe Hack 2026: Executive Sprint Review</option>
+        <option value="board">📁 Директорлар кеңесі (Board of Directors)</option>
+        <option value="interview">📁 Техникалық сұхбат және монологтар</option>
+        <option value="finance">📁 2026 Жылдық бюджет және инвестиция</option>
+      </select>
+    </div>
+
+    <!-- Hardware & Offline Status -->
+    <div class="header-badges">
+      <div class="status-chip chip-offline">
+        <span class="chip-dot dot-green"></span>
+        <span>100% OFFLINE</span>
+      </div>
+      <div class="status-chip chip-cuda">
+        <span class="chip-dot dot-cyan"></span>
+        <span id="cudaChipText">CUDA (RTX 3050)</span>
+      </div>
     </div>
   </header>
 
   <main>
-    <!-- Left Column: Controls & Pipeline Tracker -->
-    <aside style="display: flex; flex-direction: column; gap: 1.5rem;">
-      <div class="panel">
-        <h2 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem;">1. Аудио жүктеу</h2>
+    <!-- Left Sidebar: Controls & Workflows -->
+    <aside class="sidebar-col">
+      <!-- Upload & Configuration Card -->
+      <div class="glass-card">
+        <div class="card-header">
+          <div class="card-title-icon">🎙️</div>
+          <div>
+            <h2 class="card-title">1. Аудио жүктеу және баптау</h2>
+            <p class="card-desc">Аудио файлды таңдаңыз немесе демоны қосыңыз</p>
+          </div>
+        </div>
         
-        <div id="dropZone" class="upload-box">
-          <div style="font-size: 2rem; margin-bottom: 0.5rem;">📁</div>
-          <p style="font-size: 0.85rem; font-weight: 600;">Файлды осында сүйреңіз</p>
-          <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">MP3, WAV, M4A, OGG</p>
+        <!-- Drag & Drop Zone -->
+        <div id="dropZone" class="upload-zone">
+          <div class="upload-icon-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <p class="upload-title">Файлды осында сүйреңіз</p>
+          <p class="upload-sub">немесе компьютерден файл таңдаңыз</p>
+          <div class="format-tags">
+            <span>MP3</span><span>WAV</span><span>M4A</span><span>OGG</span><span>FLAC</span>
+          </div>
           <input type="file" id="audioFileInput" accept="audio/*" style="display: none;">
         </div>
 
-        <div style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.6rem;">
-          <button id="btnDemo" class="btn btn-secondary" style="font-size: 0.82rem;">
-            ⚡ Демо 1: Спринт-кездесу (2 мин)
-          </button>
-          <button id="btnDemoInterview" class="btn btn-secondary" style="font-size: 0.82rem; border-color: #3B82F6;">
-            🎙️ Демо 2: IT-подкаст диалогы (2 спикер)
-          </button>
-          
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
-            <label style="font-size: 0.78rem; color: var(--text-muted);">Спикерлер саны:</label>
-            <select id="numSpeakers" style="background: #1F2937; color: white; border: 1px solid var(--border-color); border-radius: 4px; padding: 0.2rem 0.5rem; font-size: 0.8rem;">
-              <option value="2" selected>2 спикер</option>
-              <option value="3">3 спикер</option>
-              <option value="4">4 спикер</option>
-            </select>
+        <!-- Quick Demos -->
+        <div class="demo-section">
+          <span class="section-microtitle">ЖЫЛДАМ ДЕМО-ҮЛГІЛЕР:</span>
+          <div class="demo-buttons-grid">
+            <button id="btnDemo" class="btn btn-demo">
+              <span class="demo-icon">⚡</span>
+              <div class="demo-text">
+                <span class="demo-title">1-демо: Спринт-жиналыс</span>
+                <span class="demo-meta">2 мин • KZ/RU • 2 спикер</span>
+              </div>
+            </button>
+            <button id="btnDemoInterview" class="btn btn-demo">
+              <span class="demo-icon">🎙️</span>
+              <div class="demo-text">
+                <span class="demo-title">2-демо: Сұхбат / Монолог</span>
+                <span class="demo-meta">1.5 мин • 1-2 спикер</span>
+              </div>
+            </button>
           </div>
-
-          <button id="btnProcess" class="btn btn-primary" style="margin-top: 0.5rem;" disabled>
-            🚀 Хаттаманы өңдеу
-          </button>
         </div>
 
-        <div id="audioPreviewArea" style="margin-top: 1rem; display: none;">
-          <audio id="audioPlayer" controls style="width: 100%; height: 36px;"></audio>
+        <!-- Speaker Count Configuration with Auto-detection -->
+        <div class="speaker-config-box">
+          <div class="speaker-label-row">
+            <label for="numSpeakers" class="control-label">Спикерлерді анықтау:</label>
+            <span class="helper-pill">AI Auto-Cluster</span>
+          </div>
+          <select id="numSpeakers" class="executive-select">
+            <option value="0" selected>⚡ Автоматты анықтау (Auto-detect: 1-4 спикер)</option>
+            <option value="1">👤 1 спикер (Монолог / Бір адам / Дәріс)</option>
+            <option value="2">👥 2 спикер (Сұхбат / Диалог)</option>
+            <option value="3">👥 3 спикер (Шағын кездесу)</option>
+            <option value="4">👥 4+ спикер (Командалық жиналыс)</option>
+          </select>
+          <p class="micro-tip">💡 Аудиода тек бір адам сөйлесе, жүйе оны 2-ге бөлмей, бір адам ретінде таниды.</p>
         </div>
 
-        <!-- Pipeline Progress -->
+        <!-- Primary Action Button -->
+        <button id="btnProcess" class="btn btn-primary" disabled>
+          <span id="btnProcessIcon">🚀</span>
+          <span id="btnProcessText">Хаттаманы өңдеу</span>
+        </button>
+
+        <!-- Audio Player Preview -->
+        <div id="audioPreviewArea" class="audio-player-wrapper" style="display: none;">
+          <div class="player-header">
+            <span id="currentAudioName" class="player-filename">demo_audio.mp3</span>
+          </div>
+          <audio id="audioPlayer" controls></audio>
+        </div>
+
+        <!-- Pipeline Progress Tracker -->
         <div class="pipeline-tracker">
           <div id="step1" class="pipeline-step">
-            <div class="step-icon">1</div>
-            <span>Аудио жүктелді</span>
+            <div class="step-badge">1</div>
+            <div class="step-info">
+              <span class="step-name">Аудио жүктелді</span>
+              <span class="step-desc">Файл дайын</span>
+            </div>
           </div>
           <div id="step2" class="pipeline-step">
-            <div class="step-icon">2</div>
-            <span>Транскрибация (Faster-Whisper CUDA)</span>
+            <div class="step-badge">2</div>
+            <div class="step-info">
+              <span class="step-name">Транскрибация</span>
+              <span class="step-desc">Faster-Whisper CUDA (large-v3)</span>
+            </div>
           </div>
           <div id="step3" class="pipeline-step">
-            <div class="step-icon">3</div>
-            <span>Спикерлерді диаризациялау</span>
+            <div class="step-badge">3</div>
+            <div class="step-info">
+              <span class="step-name">Диаризация</span>
+              <span class="step-desc">Спектралды кластерлеу</span>
+            </div>
           </div>
           <div id="step4" class="pipeline-step">
-            <div class="step-icon">4</div>
-            <span>Құрылымдалған хаттама мен тапсырмалар</span>
+            <div class="step-badge">4</div>
+            <div class="step-info">
+              <span class="step-name">Хаттама мен RAG</span>
+              <span class="step-desc">Тапсырмалар, дедлайн, чат</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Export Panel -->
-      <div id="exportPanel" class="panel" style="display: none;">
-        <h2 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 0.75rem;">Нәтижелерді экспорттау</h2>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-          <a id="expPdf" href="/api/export/pdf" class="btn btn-export">📄 Есеп (PDF)</a>
-          <a id="expCsv" href="/api/export/csv" class="btn btn-export">📊 Тапсырмалар (CSV)</a>
-          <a id="expJson" href="/api/export/json" class="btn btn-export">⚙️ JSON деректер</a>
-          <a id="expIcs" href="/api/export/ics" class="btn btn-export">📅 Күнтізбе (.ics)</a>
+      <!-- Export Hub Panel -->
+      <div id="exportPanel" class="glass-card" style="display: none;">
+        <div class="card-header">
+          <div class="card-title-icon">📤</div>
+          <div>
+            <h2 class="card-title">Экспорт орталығы (Export Hub)</h2>
+            <p class="card-desc">Кез келген форматта 1 кликпен жүктеп алыңыз</p>
+          </div>
+        </div>
+        <div class="export-grid">
+          <a id="expPdf" href="/api/export/pdf" class="btn btn-export-tile tile-pdf" download>
+            <div class="tile-icon">📄</div>
+            <div class="tile-content">
+              <span class="tile-title">PDF Есеп</span>
+              <span class="tile-sub">Unicode / Arial TrueType</span>
+            </div>
+          </a>
+          <a id="expCsv" href="/api/export/csv" class="btn btn-export-tile tile-csv" download>
+            <div class="tile-icon">📊</div>
+            <div class="tile-content">
+              <span class="tile-title">Excel CSV</span>
+              <span class="tile-sub">Тапсырмалар кестесі</span>
+            </div>
+          </a>
+          <a id="expIcs" href="/api/export/ics" class="btn btn-export-tile tile-ics" download>
+            <div class="tile-icon">📅</div>
+            <div class="tile-content">
+              <span class="tile-title">Күнтізбе (.ics)</span>
+              <span class="tile-sub">Outlook / Google / Apple</span>
+            </div>
+          </a>
+          <a id="expJson" href="/api/export/json" class="btn btn-export-tile tile-json" download>
+            <div class="tile-icon">⚙️</div>
+            <div class="tile-content">
+              <span class="tile-title">JSON деректер</span>
+              <span class="tile-sub">Толық схема мен таймкод</span>
+            </div>
+          </a>
         </div>
       </div>
     </aside>
 
-    <!-- Right Column: Protocol, Tasks, Transcript, RAG Chat -->
-    <section class="panel" style="display: flex; flex-direction: column;">
-      <!-- Benchmark Performance Meta -->
-      <div id="metaStats" class="meta-stats" style="display: none;">
-        <div class="stat-card">
-          <div id="statDuration" class="stat-value">0с</div>
-          <div class="stat-label">Аудио ұзақтығы</div>
+    <!-- Right Column: Executive Protocol, Tasks, Transcript, RAG Chat -->
+    <section class="main-content-col">
+      <!-- Benchmark Performance Telemetry -->
+      <div id="metaStats" class="telemetry-bar" style="display: none;">
+        <div class="telemetry-item">
+          <span class="telemetry-val" id="statDuration">0с</span>
+          <span class="telemetry-lbl">Аудио ұзақтығы</span>
         </div>
-        <div class="stat-card">
-          <div id="statProcTime" class="stat-value">0с</div>
-          <div class="stat-label">Өңдеу уақыты</div>
+        <div class="telemetry-divider"></div>
+        <div class="telemetry-item">
+          <span class="telemetry-val" id="statProcTime">0с</span>
+          <span class="telemetry-lbl">Өңдеу уақыты</span>
         </div>
-        <div class="stat-card">
-          <div id="statSpeedup" class="stat-value">0x</div>
-          <div class="stat-label">Жылдамдық (Realtime)</div>
+        <div class="telemetry-divider"></div>
+        <div class="telemetry-item">
+          <span class="telemetry-val text-cyan" id="statSpeedup">0x</span>
+          <span class="telemetry-lbl">Нақты жылдамдық</span>
+        </div>
+        <div class="telemetry-divider"></div>
+        <div class="telemetry-item">
+          <span class="telemetry-val text-emerald" id="statLang">kk (0.98)</span>
+          <span class="telemetry-lbl">Анықталған тіл</span>
         </div>
       </div>
 
-      <!-- No Speech / Silence Alert Banner -->
-      <div id="silenceAlertBanner" style="display: none; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.5); border-radius: 8px; padding: 0.85rem 1.15rem; margin-bottom: 1rem; align-items: center; gap: 0.85rem;">
-        <div style="font-size: 1.6rem; flex-shrink: 0;">🔇</div>
+      <!-- Silence Alert Banner -->
+      <div id="silenceAlertBanner" class="alert-banner" style="display: none;">
+        <div class="alert-icon">🔇</div>
         <div>
-          <div style="font-size: 0.9rem; font-weight: 700; color: #FBBF24; margin-bottom: 0.2rem;">Аудиожазбада сөйлеу анықталмады / Речь не обнаружена</div>
-          <p id="silenceAlertText" style="font-size: 0.82rem; color: #E5E7EB; margin: 0; line-height: 1.4;">
+          <h4 class="alert-title">Аудиожазбада сөйлеу анықталмады / Речь не обнаружена</h4>
+          <p id="silenceAlertText" class="alert-text">
             Аудиожазбада анық сөз/сөйлеу анықталмады. Дыбыс тым тыныш немесе сөз жоқ.
           </p>
         </div>
       </div>
 
-      <!-- Tab Buttons -->
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="tab-protocol">📋 Хаттама (Protocol)</button>
-        <button class="tab-btn" data-tab="tab-tasks">✅ Тапсырмалар (Action Items)</button>
-        <button class="tab-btn" data-tab="tab-transcript">💬 Транскрипт пен Спикерлер</button>
-        <button class="tab-btn" data-tab="tab-chat">🤖 RAG-чат</button>
+      <!-- Navigation Tabs -->
+      <div class="tabs-nav">
+        <button class="tab-btn active" data-tab="tab-protocol">
+          <span>📋</span> Хаттама (Protocol)
+        </button>
+        <button class="tab-btn" data-tab="tab-tasks">
+          <span>✅</span> Тапсырмалар
+          <span id="tabTaskCountPill" class="tab-badge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-transcript">
+          <span>💬</span> Транскрипт пен Спикерлер
+        </button>
+        <button class="tab-btn" data-tab="tab-chat">
+          <span>🤖</span> RAG-чат
+          <span class="tab-badge-ai">AI</span>
+        </button>
       </div>
 
-      <!-- Tab 1: Protocol -->
-      <div id="tab-protocol" class="tab-content" style="display: block;">
-        <div id="protocolPlaceholder" style="text-align: center; color: var(--text-muted); padding: 4rem 1rem;">
-          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📝</div>
-          <p>Аудио жүктеп, «Хаттаманы өңдеу» немесе «2-минуттық Демо» батырмасын басыңыз.</p>
+      <!-- Tab 1: Executive Protocol -->
+      <div id="tab-protocol" class="tab-content active-tab">
+        <div id="protocolPlaceholder" class="empty-state">
+          <div class="empty-icon-circle">📝</div>
+          <h3 class="empty-title">Хаттама әлі қалыптаспады</h3>
+          <p class="empty-desc">Сол жақтан аудио жүктеп, «Хаттаманы өңдеу» немесе дайын демо батырмасын басыңыз.</p>
         </div>
 
-        <div id="protocolBody" style="display: none; flex-direction: column; gap: 1.25rem;">
-          <div style="background: rgba(31, 41, 55, 0.4); border-left: 4px solid var(--accent-primary); border-radius: 6px; padding: 1rem 1.25rem;">
-            <h3 style="font-size: 0.85rem; text-transform: uppercase; color: var(--accent-primary); letter-spacing: 0.05em; font-weight: 700; margin-bottom: 0.4rem;">
-              1. Басшыға арналған түйіндеме (Executive Summary)
-            </h3>
-            <p id="pExecSummary" style="font-size: 0.95rem; line-height: 1.6;"></p>
+        <div id="protocolBody" class="protocol-body" style="display: none;">
+          <!-- Executive Summary Card -->
+          <div class="summary-card">
+            <div class="summary-header">
+              <span class="summary-badge">1. БАСШЫҒА АРНАЛҒАН ТҮЙІНДЕМЕ (EXECUTIVE SUMMARY)</span>
+              <button id="btnCopySummary" class="btn-copy-chip" title="Көшіріп алу">📋 Көшіру</button>
+            </div>
+            <p id="pExecSummary" class="summary-text"></p>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-            <div style="background: rgba(31, 41, 55, 0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
-              <h3 style="font-size: 0.85rem; font-weight: 700; color: #60A5FA; margin-bottom: 0.5rem;">2. Қабылданған шешімдер</h3>
-              <ul id="pDecisions" style="padding-left: 1.25rem; font-size: 0.88rem; display: flex; flex-direction: column; gap: 0.4rem;"></ul>
+          <!-- Decisions & Open Questions Grid -->
+          <div class="split-cards-grid">
+            <div class="intel-card card-decisions">
+              <div class="intel-card-header">
+                <span class="intel-icon">✅</span>
+                <h3 class="intel-title">2. Қабылданған шешімдер</h3>
+              </div>
+              <ul id="pDecisions" class="intel-list"></ul>
             </div>
 
-            <div style="background: rgba(31, 41, 55, 0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
-              <h3 style="font-size: 0.85rem; font-weight: 700; color: #F59E0B; margin-bottom: 0.5rem;">3. Ашық сұрақтар мен кедергілер</h3>
-              <ul id="pOpenQuestions" style="padding-left: 1.25rem; font-size: 0.88rem; display: flex; flex-direction: column; gap: 0.4rem;"></ul>
+            <div class="intel-card card-questions">
+              <div class="intel-card-header">
+                <span class="intel-icon">⚠️</span>
+                <h3 class="intel-title">3. Ашық сұрақтар мен тәуекелдер</h3>
+              </div>
+              <ul id="pOpenQuestions" class="intel-list"></ul>
             </div>
           </div>
 
-          <div style="background: rgba(31, 41, 55, 0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
-            <h3 style="font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">4. Тақырыптар мен тезистер</h3>
-            <div id="pTopics" style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.88rem;"></div>
+          <!-- Topics & Theses -->
+          <div class="intel-card">
+            <div class="intel-card-header">
+              <span class="intel-icon">📌</span>
+              <h3 class="intel-title">4. Тақырыптар мен тезистер (Agenda & Topics)</h3>
+            </div>
+            <div id="pTopics" class="topics-container"></div>
           </div>
         </div>
       </div>
 
       <!-- Tab 2: Action Items Table -->
       <div id="tab-tasks" class="tab-content" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h3 style="font-size: 1rem; font-weight: 600;">Бекітілген тапсырмалар</h3>
-          <span id="taskCountBadge" style="font-size: 0.75rem; background: #374151; padding: 0.2rem 0.6rem; border-radius: 9999px;">0 тапсырма</span>
+        <div class="tasks-toolbar">
+          <div>
+            <h3 class="section-heading">Бекітілген тапсырмалар кестесі</h3>
+            <p class="section-sub">Жауапты тұлғалар, орындалу мерзімдері және басымдықтар</p>
+          </div>
+          <span id="taskCountBadge" class="count-pill">0 тапсырма</span>
         </div>
-        <div style="overflow-x: auto;">
-          <table>
+
+        <div class="table-container">
+          <table class="executive-table">
             <thead>
               <tr>
-                <th style="width: 40px;">№</th>
-                <th style="width: 140px;">Жауапты адам</th>
+                <th style="width: 50px;">№</th>
+                <th style="width: 170px;">Жауапты тұлға</th>
                 <th>Тапсырманың мәні</th>
-                <th style="width: 120px;">Мерзімі</th>
-                <th style="width: 100px;">Басымдық</th>
+                <th style="width: 140px;">Мерзімі (Дедлайн)</th>
+                <th style="width: 120px;">Басымдық</th>
               </tr>
             </thead>
             <tbody id="tasksTableBody">
               <tr>
-                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">Деректер жоқ</td>
+                <td colspan="5" class="table-empty">Деректер жоқ</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- Tab 3: Transcript & Diarization -->
+      <!-- Tab 3: Transcript & Speaker Diarization -->
       <div id="tab-transcript" class="tab-content" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-          <p style="font-size: 0.8rem; color: var(--text-muted);">Спикер есімін өзгерту үшін оның үстіне басыңыз.</p>
+        <div class="transcript-toolbar">
+          <p class="micro-tip">💡 Спикердің атын өзгерту үшін оның есімі жазылған белгішені басыңыз. Барлық хаттама мен RAG деректері автоматты жаңартылады.</p>
         </div>
-        <div id="transcriptContainer" class="transcript-container">
-          <p style="color: var(--text-muted); text-align: center; padding: 2rem;">Транскрипт әлі дайын емес</p>
+        <div id="transcriptContainer" class="transcript-stream">
+          <p class="table-empty">Транскрипт әлі дайын емес</p>
         </div>
       </div>
 
       <!-- Tab 4: Interactive RAG Chat -->
       <div id="tab-chat" class="tab-content" style="display: none;">
-        <div class="chat-box">
-          <div id="chatMessages" class="chat-messages">
-            <div class="chat-msg assistant">
-              Сәлеметсіз бе! Мен осы кездесу бойынша барлық сұрақтарға таймкодтарымен жауап беруге дайынмын. Мысалы, <i>«Бюджет туралы не айтылды?»</i> немесе <i>«Дедлайндар қандай?»</i> деп сұрап көріңіз.
+        <div class="rag-chat-wrapper">
+          <!-- Suggestion Chips Bar -->
+          <div class="suggestion-chips-bar">
+            <span class="chips-label">Сұрап көріңіз:</span>
+            <button class="chip-query" onclick="askQuickQuery('Что она говорит?')">💬 Что она говорит?</button>
+            <button class="chip-query" onclick="askQuickQuery('О чем речь в аудио?')">💬 О чем речь?</button>
+            <button class="chip-query" onclick="askQuickQuery('Қандай дедлайндар мен тапсырмалар бар?')">📅 Қандай дедлайндар бар?</button>
+            <button class="chip-query" onclick="askQuickQuery('Бюджет туралы не айтылды?')">💰 Бюджет қанша?</button>
+            <button class="chip-query" onclick="askQuickQuery('Кездесуді қысқаша түйінде')">📋 Қысқаша түйінде</button>
+          </div>
+
+          <!-- Messages Stream -->
+          <div id="chatMessages" class="chat-stream">
+            <div class="chat-bubble assistant-bubble">
+              <div class="bubble-header">
+                <span class="bot-avatar">🤖</span>
+                <span class="bot-name">STEELY AI Assistant</span>
+              </div>
+              <div class="bubble-body">
+                Сәлеметсіз бе! Мен кездесу бойынша кез келген сұраққа таймкодтарымен және спикер сілтемелерімен жауап беремін.
+                Орыс, қазақ немесе ағылшын тілдерінде сұрай аласыз (мысалы: <i>«Что она говорит?»</i> немесе <i>«Дедлайндар қандай?»</i>).
+              </div>
             </div>
           </div>
-          <div class="chat-input-row">
-            <input type="text" id="chatInput" placeholder="Кездесу бойынша сұрақ қойыңыз...">
-            <button id="btnChatSend" class="btn btn-primary" style="width: auto; padding: 0.65rem 1.25rem;">Сұрау</button>
+
+          <!-- Input Row -->
+          <div class="chat-input-container">
+            <input type="text" id="chatInput" class="chat-input-field" placeholder="Кездесу бойынша сұрақ қойыңыз (мысалы: «Что она говорит?»)...">
+            <button id="btnChatSend" class="btn btn-chat-send">
+              <span>Сұрау</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"/>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+              </svg>
+            </button>
           </div>
         </div>
       </div>
