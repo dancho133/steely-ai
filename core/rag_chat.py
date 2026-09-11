@@ -15,6 +15,8 @@ class MeetingRAGChat:
     def index_transcript(self, segments: List[Dict[str, Any]]):
         self.segments = segments
         if not segments:
+            self.vectorizer = None
+            self.tfidf_matrix = None
             return
         corpus = [s.get('speaker', '') + ': ' + s.get('text', '') for s in segments]
         # Subword char_wb n-grams robustly match inflections across Kazakh, Russian, and English

@@ -98,16 +98,24 @@ async def process_audio(
     # Step 1: Transcribe (Lazy loads model on first use)
     engine = get_transcriber()
     transcription = engine.transcribe(audio_path)
+    has_speech = transcription.get('has_speech', True) and len(transcription.get('segments', [])) > 0
 
-    # Step 2: Diarize
-    segments = diarizer.diarize(audio_path, transcription['segments'], num_speakers=num_speakers)
-    transcription['segments'] = segments
+    if not has_speech:
+        segments = []
+        transcription['segments'] = []
+        transcription['text'] = ''
+        rag_chat.index_transcript([])
+        protocol = structurer.create_empty_protocol()
+    else:
+        # Step 2: Diarize
+        segments = diarizer.diarize(audio_path, transcription['segments'], num_speakers=num_speakers)
+        transcription['segments'] = segments
 
-    # Step 3: Index for RAG Chat
-    rag_chat.index_transcript(segments)
+        # Step 3: Index for RAG Chat
+        rag_chat.index_transcript(segments)
 
-    # Step 4: Generate Structured Protocol
-    protocol = structurer.process(transcription['text'], segments)
+        # Step 4: Generate Structured Protocol
+        protocol = structurer.process(transcription['text'], segments)
 
     # Save session
     current_session['id'] = session_id
@@ -115,13 +123,17 @@ async def process_audio(
     current_session['transcript_data'] = transcription
     current_session['protocol'] = protocol
 
+    warning_msg = None if has_speech else 'Аудиожазбада анық сөз/сөйлеу анықталмады. Дыбыс тым тыныш немесе сөз жоқ.'
+
     return {
         'session_id': session_id,
+        'has_speech': has_speech,
+        'warning': warning_msg,
         'meta': {
             'duration': transcription['duration'],
             'processing_time': transcription['processing_time'],
             'speedup_ratio': transcription['speedup_ratio'],
-            'language': transcription['language'],
+            'language': transcription.get('language') or 'N/A',
             'device_used': transcription['device_used']
         },
         'transcript': transcription['text'],

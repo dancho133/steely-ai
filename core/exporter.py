@@ -121,14 +121,20 @@ class MeetingExporter:
 
         # Decisions
         elements.append(Paragraph('2. Қабылданған шешімдер (Decisions Made)', section_style))
-        for d in protocol.decisions:
-            elements.append(Paragraph(f'• {d}', body_style))
+        if protocol.decisions:
+            for d in protocol.decisions:
+                elements.append(Paragraph(f'• {d}', body_style))
+        else:
+            elements.append(Paragraph('<i>Шешімдер анықталмады / сөйлеу тіркелмеді.</i>', body_style))
         elements.append(Spacer(1, 8))
 
         # Agenda / Topics
         elements.append(Paragraph('3. Тақырыптар мен тезистер (Topics & Theses)', section_style))
-        for t in protocol.topics:
-            elements.append(Paragraph(f'<b>{t.topic}:</b> {t.thesis}', body_style))
+        if protocol.topics:
+            for t in protocol.topics:
+                elements.append(Paragraph(f'<b>{t.topic}:</b> {t.thesis}', body_style))
+        else:
+            elements.append(Paragraph('<i>Тақырыптар анықталмады.</i>', body_style))
         elements.append(Spacer(1, 8))
 
         # Action Items Table
@@ -142,6 +148,8 @@ class MeetingExporter:
                 Paragraph(item.deadline, body_style),
                 Paragraph(item.priority, body_style)
             ])
+        if len(table_data) == 1:
+            table_data.append(['-', '-', Paragraph('Тапсырмалар анықталмады / сөйлеу жоқ', body_style), '-', '-'])
 
         table = Table(table_data, colWidths=[25, 90, 230, 95, 80])
         table.setStyle(TableStyle([

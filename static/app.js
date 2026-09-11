@@ -171,9 +171,45 @@ function renderResults(data) {
   metaStats.style.display = 'grid';
 
   // Stats
-  statDuration.textContent = data.meta.duration + 'с';
-  statProcTime.textContent = data.meta.processing_time + 'с';
-  statSpeedup.textContent = data.meta.speedup_ratio + 'x';
+  statDuration.textContent = (data.meta ? data.meta.duration : 0) + 'с';
+  statProcTime.textContent = (data.meta ? data.meta.processing_time : 0) + 'с';
+  statSpeedup.textContent = (data.meta ? data.meta.speedup_ratio : 1) + 'x';
+
+  const silenceAlert = document.getElementById('silenceAlertBanner');
+  const silenceAlertText = document.getElementById('silenceAlertText');
+  const isSilent = (data.has_speech === false) || (!data.transcript && (!data.segments || data.segments.length === 0));
+
+  if (isSilent) {
+    if (silenceAlert) {
+      silenceAlert.style.display = 'flex';
+      if (silenceAlertText && data.warning) {
+        silenceAlertText.textContent = data.warning;
+      }
+    }
+    // Protocol placeholder shows informative warning state
+    protocolPlaceholder.style.display = 'block';
+    protocolPlaceholder.innerHTML = `
+      <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🔇</div>
+      <h3 style="font-size: 1.05rem; font-weight: 700; color: #FBBF24; margin-bottom: 0.4rem;">Аудиожазбада сөйлеу анықталмады</h3>
+      <p style="font-size: 0.9rem; color: #D1D5DB; max-width: 500px; margin: 0 auto; line-height: 1.5;">
+        ${escapeHtml(data.warning || 'Аудиожазбада анық сөз/сөйлеу анықталмады. Дыбыс тым тыныш немесе сөз жоқ.')}
+      </p>
+      <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.75rem;">
+        Жүйе жалған хаттама немесе ойдан шығарылған тапсырмаларды қалыптастырмайды. Анық сөзі бар жазбаны жүктеп көріңіз.
+      </p>
+    `;
+    protocolBody.style.display = 'none';
+
+    renderTasks([]);
+    currentSegments = [];
+    renderTranscript([]);
+    return;
+  }
+
+  // Normal speech detected
+  if (silenceAlert) {
+    silenceAlert.style.display = 'none';
+  }
 
   // Protocol
   protocolPlaceholder.style.display = 'none';
@@ -214,10 +250,10 @@ function renderResults(data) {
 
 function renderTasks(tasks) {
   tasksTableBody.innerHTML = '';
-  taskCountBadge.textContent = tasks.length + ' тапсырма';
+  taskCountBadge.textContent = (tasks ? tasks.length : 0) + ' тапсырма';
 
   if (!tasks || tasks.length === 0) {
-    tasksTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color: var(--text-muted);">Тапсырмалар анықталмады</td></tr>';
+    tasksTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color: var(--text-muted);">Тапсырмалар анықталмады (сөйлеу жоқ)</td></tr>';
     return;
   }
 
@@ -240,7 +276,7 @@ function renderTasks(tasks) {
 function renderTranscript(segments) {
   transcriptContainer.innerHTML = '';
   if (!segments || segments.length === 0) {
-    transcriptContainer.innerHTML = '<p style="text-align:center; color: var(--text-muted);">Транскрипт бос</p>';
+    transcriptContainer.innerHTML = '<p style="text-align:center; color: var(--text-muted); padding: 2rem;">Аудиожазбада анық сөз немесе сөйлеу фрагменттері анықталмады</p>';
     return;
   }
 

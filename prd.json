@@ -116,6 +116,21 @@
         "Live pipeline status bar",
         "Tested fallback on any audio input"
       ]
+    },
+    {
+      "id": "US-009",
+      "title": "Robust Silence & Zero-Speech Activity Detection (Anti-Hallucination)",
+      "description": "Detect silent audio, background hiss, or zero-speech inputs, prevent fake protocol hallucinations, and display a clear user warning.",
+      "priority": 9,
+      "points": 25,
+      "passes": true,
+      "acceptanceCriteria": [
+        "Audio signal energy analysis detects silence in <0.05s",
+        "VAD and segment-level no_speech_prob filtering removes silence hallucinations",
+        "Zero fake decisions, action items, or topics generated on silent/empty inputs",
+        "Clear warning banner displayed in UI: 'Аудиожазбада анық сөз/сөйлеу анықталмады. Дыбыс тым тыныш немесе сөз жоқ.'",
+        "Automated unit tests in tests/test_silence_detection.py pass"
+      ]
     }
   ]
 }

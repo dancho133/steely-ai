@@ -29,6 +29,25 @@ class ProtocolStructurer:
         self.api_base = api_base.rstrip('/')
         self.model = model
 
+    @staticmethod
+    def is_meaningful_speech(transcript_text: str, segments: List[Dict[str, Any]]) -> bool:
+        if not transcript_text or not transcript_text.strip() or not segments:
+            return False
+        words = [w for w in re.findall(r'\b\w+\b', transcript_text, re.UNICODE) if len(w) > 1]
+        return len(words) >= 2
+
+    @staticmethod
+    def create_empty_protocol() -> MeetingProtocol:
+        return MeetingProtocol(
+            title='Аудиожазбада сөйлеу анықталмады',
+            executive_summary='Аудиожазбада анық сөз/сөйлеу анықталмады. Дыбыс тым тыныш немесе сөз жоқ.',
+            decisions=[],
+            topics=[],
+            open_questions=[],
+            action_items=[],
+            risks_and_blockers=[]
+        )
+
     def check_llm_available(self) -> bool:
         try:
             url = f'{self.api_base}/models'
@@ -39,6 +58,9 @@ class ProtocolStructurer:
             return False
 
     def structure_with_llm(self, transcript_text: str, segments: List[Dict[str, Any]]) -> Optional[MeetingProtocol]:
+        if not self.is_meaningful_speech(transcript_text, segments):
+            return self.create_empty_protocol()
+
         prompt = f"""Сіз кездесулерді талдайтын тәжірибелі автономды ИИ-хатшысыз.
 Төменде кездесудің транскрипті берілген. Осы транскрипт негізінде ресми хаттаманы қатаң түрде JSON форматында құрыңыз.
 
@@ -73,6 +95,9 @@ class ProtocolStructurer:
             return None
 
     def structure_heuristic(self, transcript_text: str, segments: List[Dict[str, Any]]) -> MeetingProtocol:
+        if not self.is_meaningful_speech(transcript_text, segments):
+            return self.create_empty_protocol()
+
         decisions = []
         action_items = []
         open_questions = []
@@ -160,6 +185,8 @@ class ProtocolStructurer:
         )
 
     def process(self, transcript_text: str, segments: List[Dict[str, Any]]) -> MeetingProtocol:
+        if not self.is_meaningful_speech(transcript_text, segments):
+            return self.create_empty_protocol()
         if self.check_llm_available():
             protocol = self.structure_with_llm(transcript_text, segments)
             if protocol:

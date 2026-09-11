@@ -59,3 +59,19 @@
 - Added live speaker rename with prompt and reactive re-rendering.
 - Added interactive RAG chat widget with citation bubbles.
 - End-to-end full verification: pytest tests/test_e2e_flow.py PASSED.
+---
+
+## 2026-09-11 - US-009: Silence & Zero-Speech Activity Detection (Anti-Hallucination)
+- Added AudioTranscriber.analyze_audio_energy() performing raw audio RMS energy & peak amplitude analysis:
+  - Instantaneous (<0.05s) detection of silence (RMS < 0.0003, Peak < 0.005), short-circuiting heavy Whisper inference.
+- Added multi-layer anti-hallucination defense:
+  1. Faster-Whisper Silero VAD filtering (speech_pad_ms=200, min_silence_duration_ms=500).
+  2. Segment-level no_speech_prob filtering (skips segments where no_speech_prob > 0.65).
+  3. Cleaned symbol/music note filtering and common silence hallucination phrase removal.
+  4. Meaningful speech word count check (requires >= 2 words).
+  5. ProtocolStructurer zero-speech guard: returns clean empty protocol with zero fake decisions, action items, or topics.
+  6. API warning status: 'Аудиожазбада анық сөз/сөйлеу анықталмады. Дыбыс тым тыныш немесе сөз жоқ.'
+  7. UI banner and informative empty placeholder in static/index.html & static/app.js.
+  8. Exporter safeguards: PDF, CSV, JSON, ICS all export gracefully without errors on empty protocols.
+- Automated tests: tests/test_silence_detection.py and tests/test_structurer.py PASSED (6 passed in 27.8s).
+

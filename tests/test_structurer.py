@@ -27,3 +27,23 @@ def test_heuristic_structurer():
     assert task.task != ''
     assert task.priority in ['Жоғары', 'Орташа', 'Төмен']
     print('\n[Test Passed] Protocol Structurer produced valid schema:', protocol.model_dump())
+
+def test_empty_transcript_no_hallucination():
+    structurer = ProtocolStructurer()
+
+    # Empty transcript and segments
+    p1 = structurer.process('', [])
+    assert isinstance(p1, MeetingProtocol)
+    assert len(p1.decisions) == 0
+    assert len(p1.action_items) == 0
+    assert len(p1.topics) == 0
+    assert len(p1.open_questions) == 0
+    assert len(p1.risks_and_blockers) == 0
+    assert 'анық сөз/сөйлеу анықталмады' in p1.executive_summary
+
+    # Whitespace and punctuation only
+    p2 = structurer.structure_heuristic('   ', [{'id': 0, 'text': '...', 'speaker': 'Speaker 1'}])
+    assert len(p2.decisions) == 0
+    assert len(p2.action_items) == 0
+    assert len(p2.topics) == 0
+    assert 'анық сөз/сөйлеу анықталмады' in p2.executive_summary
