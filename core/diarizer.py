@@ -1,4 +1,4 @@
-﻿import os
+import os
 import numpy as np
 from typing import List, Dict, Any
 from pathlib import Path
@@ -11,17 +11,21 @@ class SpeakerDiarizer:
         self.default_speakers = default_speakers
 
     def extract_features(self, audio_data: np.ndarray, sr: int) -> np.ndarray:
-        if len(audio_data) < sr * 0.1:
-            return np.zeros(32)
-        f, t, Sxx = spectrogram(audio_data, fs=sr, nperseg=min(512, len(audio_data)))
-        mean_profile = np.mean(Sxx, axis=1)
-        if len(mean_profile) > 32:
-            indices = np.linspace(0, len(mean_profile) - 1, 32, dtype=int)
-            feature_vec = mean_profile[indices]
-        else:
-            feature_vec = np.pad(mean_profile, (0, 32 - len(mean_profile)))
-        norm = np.linalg.norm(feature_vec)
-        return feature_vec / (norm + 1e-8)
+        if len(audio_data) < 256:
+            return np.ones(64) / 8.0
+        f, t, Sxx = spectrogram(audio_data, fs=sr, nperseg=min(512, len(audio_data)), noverlap=min(256, len(audio_data) // 2))
+        speech_mask = (f >= 80) & (f <= 4000)
+        if not np.any(speech_mask):
+            speech_mask = np.ones(len(f), dtype=bool)
+        log_S = np.log(Sxx[speech_mask, :] + 1e-6)
+        m = np.mean(log_S, axis=1)
+        s = np.std(log_S, axis=1)
+        idx = np.linspace(0, len(m) - 1, 32, dtype=int)
+        v = np.concatenate([m[idx], s[idx]])
+        norm = np.linalg.norm(v)
+        if norm < 1e-6:
+            return np.ones(64) / 8.0
+        return v / norm
 
     def diarize(self, audio_path: str, segments: List[Dict[str, Any]], num_speakers: int = 2) -> List[Dict[str, Any]]:
         if not segments:
@@ -57,7 +61,7 @@ class SpeakerDiarizer:
         n_clusters = min(num_speakers, len(features_arr))
         
         try:
-            clustering = AgglomerativeClustering(n_clusters=n_clusters, metric='cosine', linkage='average')
+            clustering = AgglomerativeClustering(n_clusters=n_clusters, metric='euclidean', linkage='ward')
             labels = clustering.fit_predict(features_arr)
         except Exception:
             labels = [0] * len(features_arr)

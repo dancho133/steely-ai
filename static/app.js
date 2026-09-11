@@ -5,6 +5,7 @@ let currentSegments = [];
 const dropZone = document.getElementById('dropZone');
 const audioFileInput = document.getElementById('audioFileInput');
 const btnDemo = document.getElementById('btnDemo');
+const btnDemoInterview = document.getElementById('btnDemoInterview');
 const btnProcess = document.getElementById('btnProcess');
 const numSpeakersSelect = document.getElementById('numSpeakers');
 const audioPreviewArea = document.getElementById('audioPreviewArea');
@@ -83,16 +84,29 @@ function handleFile(file) {
   setStep(step1, 'done');
 }
 
-// Demo Audio button
+// Demo Audio 1: Sprint Review
 btnDemo.addEventListener('click', () => {
   selectedFile = null;
   audioPlayer.src = '/static/demo_meeting_2min.mp3';
   audioPreviewArea.style.display = 'block';
   btnProcess.disabled = false;
-  btnProcess.textContent = '🚀 2-минуттық Демоны өңдеу';
+  btnProcess.textContent = '🚀 Спринт-кездесуді өңдеу (2 мин)';
   setStep(step1, 'done');
-  processAudio(true);
+  processAudio('demo_meeting_2min.mp3');
 });
+
+// Demo Audio 2: Real IT Podcast with 2 distinct speakers
+if (btnDemoInterview) {
+  btnDemoInterview.addEventListener('click', () => {
+    selectedFile = null;
+    audioPlayer.src = '/static/real_interview_speakers.mp3';
+    audioPreviewArea.style.display = 'block';
+    btnProcess.disabled = false;
+    btnProcess.textContent = '🚀 IT-подкаст диалогын өңдеу (2 спикер)';
+    setStep(step1, 'done');
+    processAudio('real_interview_speakers.mp3');
+  });
+}
 
 btnProcess.addEventListener('click', () => {
   processAudio(false);
@@ -103,9 +117,10 @@ function setStep(stepEl, state) {
   if (state) stepEl.classList.add(state);
 }
 
-async function processAudio(isDemo = false) {
+async function processAudio(sampleName = false) {
   btnProcess.disabled = true;
   btnDemo.disabled = true;
+  if (btnDemoInterview) btnDemoInterview.disabled = true;
 
   setStep(step1, 'done');
   setStep(step2, 'active');
@@ -113,7 +128,9 @@ async function processAudio(isDemo = false) {
   setStep(step4, '');
 
   const formData = new FormData();
-  if (isDemo) {
+  if (typeof sampleName === 'string') {
+    formData.append('use_sample', sampleName);
+  } else if (sampleName === true) {
     formData.append('use_sample', 'demo_meeting_2min.mp3');
   } else if (selectedFile) {
     formData.append('file', selectedFile);
@@ -145,6 +162,7 @@ async function processAudio(isDemo = false) {
   } finally {
     btnProcess.disabled = false;
     btnDemo.disabled = false;
+    if (btnDemoInterview) btnDemoInterview.disabled = false;
   }
 }
 
